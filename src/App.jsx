@@ -63,6 +63,7 @@ function labelStyle() {
 function Modal({ title, subtitle, onClose, children, width = 620 }) {
   return (
     <div
+      className="gx-modal-overlay"
       style={{
         position: "fixed",
         inset: 0,
@@ -79,6 +80,7 @@ function Modal({ title, subtitle, onClose, children, width = 620 }) {
       }}
     >
       <div
+        className="gx-modal-panel"
         style={{
           width: "100%",
           maxWidth: width,
@@ -89,7 +91,7 @@ function Modal({ title, subtitle, onClose, children, width = 620 }) {
           boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
         }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: 20, borderBottom: `1px solid ${C.border}` }}>
+        <div className="gx-modal-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: 20, borderBottom: `1px solid ${C.border}` }}>
           <div>
             <div style={{ fontFamily: "Gabarito, sans-serif", fontWeight: 800, fontSize: 20, color: C.ink }}>{title}</div>
             {subtitle && <div style={{ fontFamily: "Inter, sans-serif", fontSize: 12, color: C.sub, marginTop: 4 }}>{subtitle}</div>}
@@ -98,7 +100,7 @@ function Modal({ title, subtitle, onClose, children, width = 620 }) {
             <X size={16} color={C.ink} />
           </button>
         </div>
-        <div style={{ padding: 20 }}>{children}</div>
+        <div className="gx-modal-body" style={{ padding: 20 }}>{children}</div>
       </div>
     </div>
   );
@@ -352,7 +354,7 @@ function FacturaComprobante({ factura }) {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
+      <div className="gx-receipt-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
         <div style={{ padding: 14, background: C.bg, borderRadius: 8, border: `1px solid ${C.border}` }}>
           <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 10, color: C.sub, textTransform: "uppercase", marginBottom: 7 }}>Cliente</div>
           <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 14, color: C.ink }}>{cliente.nombre_completo || "—"}</div>
@@ -368,14 +370,14 @@ function FacturaComprobante({ factura }) {
         </div>
       </div>
 
-      <div>
-        <div style={{ display: "grid", gridTemplateColumns: "100px 1fr 70px 110px 110px", gap: 8, padding: 10, background: C.ink, borderRadius: 6 }}>
+      <div className="gx-table-scroll">
+        <div className="gx-receipt-table" style={{ display: "grid", gridTemplateColumns: "100px 1fr 70px 110px 110px", gap: 8, padding: 10, background: C.ink, borderRadius: 6 }}>
           {["CÓDIGO", "PRODUCTO / SERVICIO", "CANT.", "P. UNIT.", "TOTAL"].map((h, i) => (
             <span key={h} style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 10, color: C.white, textAlign: i >= 2 ? "right" : "left" }}>{h}</span>
           ))}
         </div>
         {items.map((item, index) => (
-          <div key={`${item.id || item.producto_id || index}`} style={{ display: "grid", gridTemplateColumns: "100px 1fr 70px 110px 110px", gap: 8, padding: "11px 10px", borderBottom: `1px solid ${C.border}` }}>
+          <div key={`${item.id || item.producto_id || index}`} className="gx-receipt-table" style={{ display: "grid", gridTemplateColumns: "100px 1fr 70px 110px 110px", gap: 8, padding: "11px 10px", borderBottom: `1px solid ${C.border}` }}>
             <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 10, color: C.sub }}>{codigoProductoItem(item)}</span>
             <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 600, fontSize: 11, color: C.ink }}>{nombreProductoItem(item)}</span>
             <span style={{ fontFamily: "Inter, sans-serif", fontSize: 11, color: C.ink, textAlign: "right" }}>{item.cantidad}</span>
@@ -513,6 +515,334 @@ function FacturaModal({ factura, onClose, onNuevaFactura }) {
   );
 }
 
+
+function ResponsiveStyles() {
+  return (
+    <style>{`
+      html, body, #root {
+        width: 100%;
+        min-height: 100%;
+        margin: 0;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        overflow-x: hidden;
+      }
+
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+
+      .gx-app {
+        width: 100%;
+      }
+
+      .gx-main {
+        width: 100%;
+      }
+
+      .gx-mobile-scroll {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .gx-mobile-scroll > * {
+        min-width: 0;
+      }
+
+      .gx-table-scroll {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .gx-table-scroll::-webkit-scrollbar,
+      .gx-sidebar-nav::-webkit-scrollbar {
+        height: 6px;
+      }
+
+      .gx-table-scroll::-webkit-scrollbar-thumb,
+      .gx-sidebar-nav::-webkit-scrollbar-thumb {
+        background: #c8c8c8;
+        border-radius: 999px;
+      }
+
+      @media (max-width: 1100px) {
+        .gx-sidebar {
+          width: 220px !important;
+          min-width: 220px !important;
+          padding: 16px !important;
+        }
+
+        .gx-sidebar-nav button {
+          padding: 11px 12px !important;
+          gap: 10px !important;
+        }
+
+        .gx-page-header {
+          padding: 18px 22px !important;
+        }
+
+        .gx-screen-pad {
+          padding: 22px !important;
+        }
+
+        .gx-side-column {
+          max-width: 340px !important;
+        }
+      }
+
+      @media (max-width: 820px) {
+        .gx-app {
+          flex-direction: column !important;
+          min-height: 100vh !important;
+        }
+
+        .gx-sidebar {
+          position: sticky !important;
+          top: 0 !important;
+          z-index: 500 !important;
+          width: 100% !important;
+          min-width: 0 !important;
+          height: auto !important;
+          padding: 10px 12px !important;
+          gap: 10px !important;
+          border-right: none !important;
+          border-bottom: 1px solid #2E2E2E !important;
+        }
+
+        .gx-sidebar-brand {
+          gap: 9px !important;
+        }
+
+        .gx-sidebar-brand-logo {
+          width: 34px !important;
+          height: 34px !important;
+        }
+
+        .gx-sidebar-nav {
+          flex-direction: row !important;
+          gap: 6px !important;
+          overflow-x: auto !important;
+          padding-bottom: 2px !important;
+          scrollbar-width: thin;
+        }
+
+        .gx-sidebar-nav button {
+          flex: 0 0 auto !important;
+          width: auto !important;
+          padding: 8px 10px !important;
+          gap: 7px !important;
+          border-radius: 8px !important;
+          white-space: nowrap !important;
+        }
+
+        .gx-sidebar-nav button span {
+          font-size: 12px !important;
+        }
+
+        .gx-sidebar-footer {
+          display: none !important;
+        }
+
+        .gx-main {
+          min-width: 0 !important;
+          overflow-x: hidden !important;
+        }
+
+        .gx-page-header {
+          padding: 15px 16px !important;
+          align-items: flex-start !important;
+          gap: 12px !important;
+          flex-wrap: wrap !important;
+        }
+
+        .gx-page-header > div:first-child {
+          min-width: 0 !important;
+          flex: 1 1 260px !important;
+        }
+
+        .gx-page-header > div:first-child > div:first-child {
+          font-size: 20px !important;
+          line-height: 1.2 !important;
+        }
+
+        .gx-page-header > div:first-child > div:nth-child(2) {
+          font-size: 12px !important;
+          line-height: 1.4 !important;
+        }
+
+        .gx-screen-pad {
+          padding: 16px !important;
+          gap: 14px !important;
+        }
+
+        .gx-responsive-wrap {
+          flex-direction: column !important;
+          padding: 16px !important;
+          gap: 14px !important;
+        }
+
+        .gx-side-column {
+          width: 100% !important;
+          max-width: none !important;
+          flex: 1 1 auto !important;
+        }
+
+        .gx-wide-column {
+          width: 100% !important;
+          max-width: none !important;
+          flex: 1 1 auto !important;
+        }
+
+        .gx-card-mobile {
+          width: 100% !important;
+          max-width: 100% !important;
+        }
+
+        .gx-modal-overlay {
+          align-items: flex-end !important;
+          padding: 0 !important;
+        }
+
+        .gx-modal-panel {
+          width: 100% !important;
+          max-width: 100% !important;
+          max-height: 92vh !important;
+          border-radius: 16px 16px 0 0 !important;
+        }
+
+        .gx-modal-header {
+          position: sticky !important;
+          top: 0 !important;
+          z-index: 2 !important;
+          background: #fff !important;
+        }
+
+        .gx-modal-body {
+          padding: 16px !important;
+        }
+
+        .gx-invoice-actions {
+          flex-direction: column !important;
+          align-items: stretch !important;
+        }
+
+        .gx-invoice-actions > div,
+        .gx-invoice-actions button {
+          width: 100% !important;
+        }
+
+        .gx-payment-totals {
+          flex-direction: column !important;
+        }
+
+        .gx-payment-totals > div {
+          width: 100% !important;
+          max-width: none !important;
+        }
+
+        .gx-form-grid {
+          grid-template-columns: 1fr !important;
+        }
+
+        .gx-receipt-grid {
+          grid-template-columns: 1fr !important;
+        }
+
+        .gx-receipt-table {
+          min-width: 680px !important;
+        }
+
+        .gx-dashboard-metrics > div {
+          flex: 1 1 100% !important;
+        }
+
+        .gx-dashboard-row {
+          flex-direction: column !important;
+        }
+
+        .gx-dashboard-row > div {
+          width: 100% !important;
+          flex: 1 1 auto !important;
+        }
+      }
+
+      @media (max-width: 520px) {
+        .gx-sidebar {
+          padding: 9px 10px !important;
+        }
+
+        .gx-sidebar-brand-title {
+          font-size: 15px !important;
+        }
+
+        .gx-sidebar-brand-subtitle {
+          font-size: 9px !important;
+        }
+
+        .gx-sidebar-nav button {
+          padding: 8px !important;
+        }
+
+        .gx-sidebar-nav button span {
+          font-size: 11px !important;
+        }
+
+        .gx-page-header {
+          padding: 13px 12px !important;
+        }
+
+        .gx-screen-pad,
+        .gx-responsive-wrap {
+          padding: 12px !important;
+        }
+
+        .gx-screen-pad {
+          gap: 12px !important;
+        }
+
+        .gx-card-mobile {
+          padding: 14px !important;
+          border-radius: 10px !important;
+        }
+
+        .gx-mobile-button-row {
+          display: grid !important;
+          grid-template-columns: 1fr 1fr !important;
+          width: 100% !important;
+        }
+
+        .gx-mobile-button-row > button {
+          width: 100% !important;
+        }
+
+        .gx-table-scroll {
+          margin-left: -2px;
+          margin-right: -2px;
+        }
+
+        input,
+        select,
+        textarea {
+          font-size: 16px !important;
+        }
+
+        button {
+          min-height: 40px;
+        }
+      }
+    `}</style>
+  );
+}
+
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", icon: Gauge },
   { id: "facturacion", label: "Facturación", icon: Receipt },
@@ -528,6 +858,7 @@ const NAV_ITEMS = [
 function Sidebar({ active, setActive }) {
   return (
     <div
+      className="gx-sidebar"
       style={{
         width: 260,
         minWidth: 260,
@@ -541,8 +872,9 @@ function Sidebar({ active, setActive }) {
       }}
     >
       {/* Brand */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <div className="gx-sidebar-brand" style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <div
+          className="gx-sidebar-brand-logo"
           style={{
             width: 40,
             height: 40,
@@ -557,17 +889,17 @@ function Sidebar({ active, setActive }) {
           <X size={20} color={C.white} strokeWidth={2.5} />
         </div>
         <div>
-          <div style={{ fontFamily: "Gabarito, sans-serif", fontWeight: 800, fontSize: 18, color: C.white, lineHeight: "22px" }}>
+          <div className="gx-sidebar-brand-title" style={{ fontFamily: "Gabarito, sans-serif", fontWeight: 800, fontSize: 18, color: C.white, lineHeight: "22px" }}>
             GOMAEXPRESS
           </div>
-          <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.red, textTransform: "uppercase", letterSpacing: 0.5 }}>
+          <div className="gx-sidebar-brand-subtitle" style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.red, textTransform: "uppercase", letterSpacing: 0.5 }}>
             Express Service
           </div>
         </div>
       </div>
 
       {/* Nav */}
-      <nav style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <nav className="gx-sidebar-nav" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {NAV_ITEMS.map((item) => {
           const isActive = active === item.id;
           const Icon = item.icon;
@@ -608,7 +940,7 @@ function Sidebar({ active, setActive }) {
       </nav>
 
       {/* Footer */}
-      <div style={{ marginTop: "auto", paddingTop: 20, borderTop: `1px solid ${C.sidebarBorder}`, display: "flex", alignItems: "center", gap: 12 }}>
+      <div className="gx-sidebar-footer" style={{ marginTop: "auto", paddingTop: 20, borderTop: `1px solid ${C.sidebarBorder}`, display: "flex", alignItems: "center", gap: 12 }}>
         <div
           style={{
             width: 36,
@@ -635,6 +967,7 @@ function Sidebar({ active, setActive }) {
 function PageHeader({ title, subtitle, right }) {
   return (
     <div
+      className="gx-page-header"
       style={{
         display: "flex",
         justifyContent: "space-between",
@@ -813,9 +1146,9 @@ function DashboardScreen({ setActive }) {
         }
       />
 
-      <div style={{ padding: 32, display: "flex", flexDirection: "column", gap: 24 }}>
+      <div className="gx-screen-pad" style={{ padding: 32, display: "flex", flexDirection: "column", gap: 24 }}>
         {/* Metrics */}
-        <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+        <div className="gx-dashboard-metrics" style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
           {metrics.map((m) => (
             <div key={m.label} style={{ ...cardStyle, flex: "1 1 240px", padding: 20, display: "flex", flexDirection: "column", gap: 12, opacity: cargandoMetricas ? 0.65 : 1 }}>
               <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 600, fontSize: 13, color: C.sub, textTransform: "uppercase" }}>{m.label}</div>
@@ -833,7 +1166,7 @@ function DashboardScreen({ setActive }) {
         </div>
 
         {/* Charts row */}
-        <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+        <div className="gx-dashboard-row" style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
           <div style={{ ...cardStyle, flex: "1 1 400px", padding: 20 }}>
             <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 16, color: C.ink, marginBottom: 16 }}>Ventas Semanales (RD$)</div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", height: 170 }}>
@@ -1444,7 +1777,7 @@ function FacturacionScreen() {
 
         <div>
           <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 14, color: C.ink, marginBottom: 10 }}>Datos del cliente</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+          <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
             <FormField label="Nombre completo" required value={clienteForm.nombre_completo} onChange={(v) => setClienteForm((f) => ({ ...f, nombre_completo: v }))} placeholder="Ej. Juan Pérez" />
             <FormField label="Cédula / RNC" value={clienteForm.cedula_rnc} onChange={(v) => setClienteForm((f) => ({ ...f, cedula_rnc: v }))} placeholder="001-0000000-0" />
             <FormField label="Teléfono" value={clienteForm.telefono} onChange={(v) => setClienteForm((f) => ({ ...f, telefono: v }))} placeholder="809-000-0000" />
@@ -1453,7 +1786,7 @@ function FacturacionScreen() {
 
         <div style={{ borderTop: `1px solid ${C.border}`, paddingTop: 18 }}>
           <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 14, color: C.ink, marginBottom: 10 }}>Datos del vehículo</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
+          <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
             <div>
               <label style={labelStyle()}>Tipo de vehículo *</label>
               <select value={clienteForm.tipo_vehiculo} onChange={(e) => setClienteForm((f) => ({ ...f, tipo_vehiculo: e.target.value }))} style={inputStyle()}>
@@ -1492,13 +1825,13 @@ function FacturacionScreen() {
         title="Nueva Facturación de Taller"
         subtitle="Procesamiento de orden de servicio y neumáticos"
       />
-      <div style={{ padding: 32, display: "flex", gap: 24, flexWrap: "wrap" }}>
+      <div className="gx-responsive-wrap" style={{ padding: 32, display: "flex", gap: 24, flexWrap: "wrap" }}>
         {/* Left column */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 340px", maxWidth: 380 }}>
+        <div className="gx-side-column" style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 340px", maxWidth: 380 }}>
           {/* Selector tipo de vehículo */}
-          <div style={{ ...cardStyle, padding: 20 }}>
+          <div className="gx-card-mobile" style={{ ...cardStyle, padding: 20 }}>
             <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 15, color: C.ink, marginBottom: 12 }}>Tipo de Vehículo</div>
-            <div style={{ display: "flex", gap: 10 }}>
+            <div className="gx-mobile-button-row" style={{ display: "flex", gap: 10 }}>
               <button
                 onClick={() => setVehicleType("moto")}
                 style={{
@@ -1649,7 +1982,7 @@ function FacturacionScreen() {
         </div>
 
         {/* Right column */}
-        <div style={{ ...cardStyle, flex: "2 1 500px", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div className="gx-wide-column gx-card-mobile" style={{ ...cardStyle, flex: "2 1 500px", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ position: "relative" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, padding: 12, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8 }}>
@@ -1715,7 +2048,7 @@ function FacturacionScreen() {
           </div>
 
           {/* Tabla */}
-          <div>
+          <div className="gx-table-scroll">
             <div style={{ display: "flex", padding: 12, background: C.ink, borderRadius: 6, gap: 8 }}>
               <span style={{ flex: "0 0 100px", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.white }}>CÓDIGO</span>
               <span style={{ flex: 1, fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.white }}>PRODUCTO / SERVICIO</span>
@@ -1769,7 +2102,7 @@ function FacturacionScreen() {
           </div>
 
           {/* Pago y totales */}
-          <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 20, paddingTop: 16 }}>
+          <div className="gx-payment-totals" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 20, paddingTop: 16 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div>
                 <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 13, color: C.ink, marginBottom: 8 }}>Estado de la Factura</div>
@@ -1918,7 +2251,7 @@ function FacturacionScreen() {
           )}
 
           {/* Acciones */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 20, borderTop: `1px solid ${C.border}`, flexWrap: "wrap", gap: 12 }}>
+          <div className="gx-invoice-actions" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 20, borderTop: `1px solid ${C.border}`, flexWrap: "wrap", gap: 12 }}>
             <div style={{ fontFamily: "Inter, sans-serif", fontSize: 11, color: C.sub }}>
               Al generar la factura podrás imprimirla o compartirla.
             </div>
@@ -2166,37 +2499,62 @@ function FacturasScreen() {
     setProcesandoAnulacion(true);
     setMensajeFacturas(null);
 
-    const { data, error } = await supabase
-      .from("facturas")
-      .update({
-        estado: "anulada",
-        saldo_pendiente: 0,
-      })
-      .eq("id", facturaPorAnular.id)
-      .select()
-      .single();
+    const facturaId = facturaPorAnular.id;
+    const numeroFactura = facturaPorAnular.numero_factura;
+
+    const { data, error } = await supabase.rpc("anular_factura", {
+      p_factura_id: facturaId,
+    });
 
     if (error) {
-      setMensajeFacturas({ tipo: "error", texto: "No se pudo anular la factura: " + error.message });
+      setMensajeFacturas({
+        tipo: "error",
+        texto: "No se pudo anular la factura: " + error.message,
+      });
       setProcesandoAnulacion(false);
       return;
     }
 
+    // La RPC devuelve el resultado de la operación.
+    if (data && data.ok === false) {
+      setMensajeFacturas({
+        tipo: "error",
+        texto: data.mensaje || "No se pudo anular la factura.",
+      });
+      setProcesandoAnulacion(false);
+      return;
+    }
+
+    // Actualizamos la interfaz local. El inventario se restaura dentro de PostgreSQL.
     setFacturas((prev) =>
       prev.map((f) =>
-        f.id === facturaPorAnular.id
-          ? { ...f, ...data, estado: "anulada", saldo_pendiente: 0 }
+        f.id === facturaId
+          ? {
+              ...f,
+              estado: "anulada",
+              saldo_pendiente: 0,
+            }
           : f
       )
     );
 
-    if (facturaActiva?.id === facturaPorAnular.id) {
+    if (facturaActiva?.id === facturaId) {
       setFacturaActiva((prev) =>
-        prev ? { ...prev, ...data, estado: "anulada", saldo_pendiente: 0 } : prev
+        prev
+          ? {
+              ...prev,
+              estado: "anulada",
+              saldo_pendiente: 0,
+            }
+          : prev
       );
     }
 
-    setMensajeFacturas({ tipo: "exito", texto: `Factura ${facturaPorAnular.numero_factura} anulada correctamente.` });
+    setMensajeFacturas({
+      tipo: "exito",
+      texto: `Factura ${numeroFactura} anulada correctamente. El inventario fue restaurado.`,
+    });
+
     setFacturaPorAnular(null);
     setProcesandoAnulacion(false);
   }
@@ -2257,7 +2615,7 @@ function FacturasScreen() {
             </div>
 
             <div style={{ padding: 11, background: C.orangeBg, borderRadius: 7, fontFamily: "Inter, sans-serif", fontSize: 10, color: C.orange }}>
-              En esta etapa la anulación cambia el estado contable. La devolución automática del inventario se hará cuando migremos la facturación a una transacción/RPC.
+              Al confirmar, la factura se marcará como ANULADA, el saldo pendiente quedará en 0 y los productos de la factura volverán automáticamente al inventario.
             </div>
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
@@ -2541,7 +2899,7 @@ function FacturasScreen() {
           </div>
         )}
 
-        <div style={{ ...cardStyle, padding: 20, overflowX: "auto" }}>
+        <div className="gx-table-scroll gx-card-mobile" style={{ ...cardStyle, padding: 20, overflowX: "auto" }}>
           {loading && (
             <div style={{ padding: 20, fontFamily: "Inter, sans-serif", fontSize: 12, color: C.sub }}>
               Cargando facturas...
@@ -2898,9 +3256,9 @@ function InventarioScreen() {
     <>
       {nuevoProductoModal}
       <PageHeader title="Inventario de Taller" subtitle="Busque y ajuste gomas y accesorios para motocicletas y automóviles." />
-      <div style={{ padding: 32, display: "flex", gap: 24, flexWrap: "wrap" }}>
+      <div className="gx-responsive-wrap" style={{ padding: 32, display: "flex", gap: 24, flexWrap: "wrap" }}>
         {/* Left */}
-        <div style={{ ...cardStyle, flex: "2 1 500px", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div className="gx-wide-column gx-card-mobile" style={{ ...cardStyle, flex: "2 1 500px", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: 10, background: C.bg, borderRadius: 8, minWidth: 260, flex: "1 1 260px" }}>
               <Search size={16} color="#9E9E9E" />
@@ -2985,7 +3343,7 @@ function InventarioScreen() {
         </div>
 
         {/* Right */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 320px", maxWidth: 360 }}>
+        <div className="gx-side-column" style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 320px", maxWidth: 360 }}>
           <div style={{ ...cardStyle, padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 16, color: C.ink }}>Entrada / Salida de Stock</div>
             <div style={{ fontFamily: "Inter, sans-serif", fontSize: 12, color: C.sub }}>
@@ -3392,7 +3750,7 @@ function ClientesScreen() {
       onClose={() => !guardandoVehiculo && setMostrarNuevoVehiculo(false)}
       width={650}
     >
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
+      <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
         <div>
           <label style={labelStyle()}>Tipo *</label>
           <select value={nuevoVehiculo.tipo} onChange={(e) => setNuevoVehiculo((f) => ({ ...f, tipo: e.target.value }))} style={inputStyle()}>
@@ -3448,7 +3806,7 @@ function ClientesScreen() {
       onClose={() => !guardandoEdicionVehiculo && setMostrarEditarVehiculo(false)}
       width={650}
     >
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
+      <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
         <div>
           <label style={labelStyle()}>Tipo *</label>
           <select value={vehiculoEditForm.tipo} onChange={(e) => setVehiculoEditForm((f) => ({ ...f, tipo: e.target.value }))} style={inputStyle()}>
@@ -3507,8 +3865,8 @@ function ClientesScreen() {
         </div>
       )}
 
-      <div style={{ padding: 32, display: "flex", gap: 24, flexWrap: "wrap" }}>
-        <div style={{ ...cardStyle, padding: 20, flex: "1 1 300px", maxWidth: 340, display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className="gx-responsive-wrap" style={{ padding: 32, display: "flex", gap: 24, flexWrap: "wrap" }}>
+        <div className="gx-side-column gx-card-mobile" style={{ ...cardStyle, padding: 20, flex: "1 1 300px", maxWidth: 340, display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 16, color: C.ink }}>Listado General</div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8, padding: 10, background: C.bg, borderRadius: 8 }}>
@@ -3550,7 +3908,7 @@ function ClientesScreen() {
           </div>
         </div>
 
-        <div style={{ ...cardStyle, flex: "2 1 600px", padding: 24, display: "flex", flexDirection: "column", gap: 20, overflowX: "auto" }}>
+        <div className="gx-wide-column gx-card-mobile" style={{ ...cardStyle, flex: "2 1 600px", padding: 24, display: "flex", flexDirection: "column", gap: 20, overflowX: "auto" }}>
           {!clienteActivo ? (
             <div style={{ fontFamily: "Inter, sans-serif", fontSize: 13, color: C.sub }}>Selecciona un cliente para ver su ficha.</div>
           ) : (
@@ -3786,7 +4144,7 @@ function ReportesScreen() {
         }
       />
 
-      <div style={{ padding: 32, display: "flex", flexDirection: "column", gap: 24 }}>
+      <div className="gx-screen-pad" style={{ padding: 32, display: "flex", flexDirection: "column", gap: 24 }}>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           {["Hoy", "Esta Semana", "Este Mes", "Este Año"].map((p) => (
             <button
@@ -3815,7 +4173,7 @@ function ReportesScreen() {
           </div>
         )}
 
-        <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+        <div className="gx-dashboard-row" style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
           {[
             ["VENTAS", formatMoney(ventas), `${facturas.length} factura(s)`],
             ["FACTURAS", facturas.length, "periodo seleccionado"],
@@ -3832,7 +4190,7 @@ function ReportesScreen() {
           ))}
         </div>
 
-        <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+        <div className="gx-dashboard-row" style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
           <div style={{ ...cardStyle, flex: "1 1 480px", padding: 20 }}>
             <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 16, color: C.ink, marginBottom: 18 }}>Productos / Servicios más vendidos</div>
             {loading && <div style={{ fontFamily: "Inter, sans-serif", fontSize: 12, color: C.sub }}>Cargando...</div>}
@@ -3868,7 +4226,7 @@ function ReportesScreen() {
           </div>
         </div>
 
-        <div style={{ ...cardStyle, padding: 20 }}>
+        <div className="gx-card-mobile" style={{ ...cardStyle, padding: 20 }}>
           <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 16, color: C.ink, marginBottom: 12 }}>Últimas facturas del periodo</div>
           {loading && <div style={{ fontFamily: "Inter, sans-serif", fontSize: 12, color: C.sub }}>Cargando...</div>}
           {!loading && facturas.length === 0 && <div style={{ fontFamily: "Inter, sans-serif", fontSize: 12, color: C.sub }}>No hay facturas.</div>}
@@ -3902,9 +4260,10 @@ export default function GomaExpressApp() {
   };
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh", background: C.bg, fontFamily: "Inter, sans-serif" }}>
+    <div className="gx-app" style={{ display: "flex", minHeight: "100vh", background: C.bg, fontFamily: "Inter, sans-serif" }}>
+      <ResponsiveStyles />
       <Sidebar active={active} setActive={setActive} />
-      <div style={{ flex: 1, minWidth: 0, overflowX: "auto" }}>{screens[active]}</div>
+      <div className="gx-main" style={{ flex: 1, minWidth: 0, overflowX: "auto" }}>{screens[active]}</div>
     </div>
   );
 }
