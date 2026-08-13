@@ -1364,7 +1364,9 @@ function FacturacionScreen() {
       if (!clienteId) { setVehiculos([]); setVehiculoId(null); return; }
       const { data } = await supabase.from("vehiculos").select("*").eq("cliente_id", clienteId);
       setVehiculos(data || []);
-      setVehiculoId(data && data.length > 0 ? data[0].id : null);
+      const primerVehiculo = data && data.length > 0 ? data[0] : null;
+      setVehiculoId(primerVehiculo ? primerVehiculo.id : null);
+      if (primerVehiculo?.tipo) setVehicleType(primerVehiculo.tipo);
     }
     cargarVehiculos();
   }, [clienteId]);
@@ -1385,8 +1387,35 @@ function FacturacionScreen() {
   });
   const clienteSel = clientes.find((c) => c.id === clienteId);
   const vehiculoSel = vehiculos.find((v) => v.id === vehiculoId);
+  const tipoVehiculoActivo = vehiculoSel?.tipo || vehicleType;
+
+  function productoEsCompatible(p, tipo = tipoVehiculoActivo) {
+    return p?.aplica_a === "ambos" || p?.aplica_a === tipo;
+  }
+
+  function etiquetaTipoVehiculo(tipo) {
+    return tipo === "moto" ? "motocicleta" : "vehículo de 4 ruedas";
+  }
 
   function agregarProducto(p) {
+    if (!vehiculoId || !vehiculoSel) {
+      setMensaje({
+        tipo: "error",
+        texto: "Selecciona primero el vehículo del cliente antes de agregar productos.",
+      });
+      return;
+    }
+
+    if (!productoEsCompatible(p, vehiculoSel.tipo)) {
+      setMensaje({
+        tipo: "error",
+        texto: `${p.nombre} no es compatible con ${etiquetaTipoVehiculo(vehiculoSel.tipo)}. Este producto está configurado para ${
+          p.aplica_a === "moto" ? "motocicletas" : p.aplica_a === "carro" ? "vehículos de 4 ruedas" : "ambos"
+        }. Selecciona otro producto.`,
+      });
+      return;
+    }
+
     const stock = Number(p.stock_actual || 0);
     if (stock <= 0) {
       setMensaje({ tipo: "error", texto: `${p.nombre} está agotado.` });
@@ -1409,6 +1438,7 @@ function FacturacionScreen() {
         cantidad: 1,
         precio_unitario: Number(p.precio_venta),
         stock_disponible: stock,
+        aplica_a: p.aplica_a,
       }];
     });
     setBusquedaProducto("");
@@ -1432,6 +1462,20 @@ function FacturacionScreen() {
 
     if (items.length === 0) {
       setMensaje({ tipo: "error", texto: "Agrega al menos un producto o servicio." });
+      return;
+    }
+
+    const itemsIncompatibles = items.filter(
+      (it) => it.aplica_a && it.aplica_a !== "ambos" && it.aplica_a !== vehiculoSel?.tipo
+    );
+
+    if (itemsIncompatibles.length > 0) {
+      setMensaje({
+        tipo: "error",
+        texto: `Hay productos no compatibles con ${etiquetaTipoVehiculo(vehiculoSel?.tipo)}: ${itemsIncompatibles
+          .map((it) => it.nombre)
+          .join(", ")}. Retíralos antes de continuar.`,
+      });
       return;
     }
 
@@ -1922,7 +1966,21 @@ function FacturacionScreen() {
                     {vehiculos.map((v) => (
                       <button
                         key={v.id}
-                        onClick={() => setVehiculoId(v.id)}
+                        onClick={() => {
+                          setVehiculoId(v.id);
+                          setVehicleType(v.tipo);
+                          const incompatibles = items.filter(
+                            (it) => it.aplica_a && it.aplica_a !== "ambos" && it.aplica_a !== v.tipo
+                          );
+                          if (incompatibles.length > 0) {
+                            setMensaje({
+                              tipo: "error",
+                              texto: `Cambiaste a ${etiquetaTipoVehiculo(v.tipo)}. Revisa la factura: ${incompatibles
+                                .map((it) => it.nombre)
+                                .join(", ")} no es compatible con este vehículo.`,
+                            });
+                          }
+                        }}
                         style={{
                           padding: "6px 10px", borderRadius: 6, cursor: "pointer",
                           background: vehiculoId === v.id ? C.red : C.bg,
@@ -1983,6 +2041,21 @@ function FacturacionScreen() {
 
         {/* Right column */}
         <div className="gx-wide-column gx-card-mobile" style={{ ...cardStyle, flex: "2 1 500px", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+          <div
+            style={{
+              padding: "10px 12px",
+              borderRadius: 8,
+              background: vehiculoSel ? C.greenBg : C.orangeBg,
+              border: `1px solid ${vehiculoSel ? "#C8E6C9" : "#FFE0B2"}`,
+            }}
+          >
+            <span style={{ fontFamily: "Inter, sans-serif", fontSize: 11, color: vehiculoSel ? C.green : C.orange, fontWeight: 700 }}>
+              {vehiculoSel
+                ? `Filtrando compatibilidad para ${vehiculoSel.tipo === "moto" ? "Motocicleta" : "Vehículo de 4 ruedas"}: ${vehiculoSel.marca || ""} ${vehiculoSel.modelo || ""}`
+                : "Selecciona primero un cliente y un vehículo para validar los productos."}
+            </span>
+          </div>
+
           <div style={{ position: "relative" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, padding: 12, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8 }}>
@@ -2022,27 +2095,60 @@ function FacturacionScreen() {
                 {productosFiltrados.length === 0 && (
                   <div style={{ padding: 10, fontFamily: "Inter, sans-serif", fontSize: 12, color: C.sub }}>Sin resultados en inventario.</div>
                 )}
-                {productosFiltrados.map((p) => (
-                  <div
-                    key={p.id}
-                    onClick={() => agregarProducto(p)}
-                    style={{ display: "flex", justifyContent: "space-between", padding: 10, cursor: "pointer", borderBottom: `1px solid ${C.border}` }}
-                  >
-                    <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-                      <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.ink }}>
-                        {p.nombre}
-                      </span>
-                      <span style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.sub }}>
-                        Código: {p.codigo_sku || `PRD-${String(p.id).padStart(4, "0")}`}
-                        {" • "}Stock: {p.stock_actual ?? 0}
-                        {p.medida_especificacion ? ` • ${p.medida_especificacion}` : ""}
+                {productosFiltrados.map((p) => {
+                  const compatible = vehiculoSel ? productoEsCompatible(p, vehiculoSel.tipo) : false;
+
+                  return (
+                    <div
+                      key={p.id}
+                      onClick={() => agregarProducto(p)}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        padding: 10,
+                        cursor: "pointer",
+                        borderBottom: `1px solid ${C.border}`,
+                        background: vehiculoSel && !compatible ? C.redBg : C.white,
+                        opacity: vehiculoSel && !compatible ? 0.72 : 1,
+                      }}
+                    >
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+                        <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.ink }}>
+                          {p.nombre}
+                        </span>
+                        <span style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.sub }}>
+                          Código: {p.codigo_sku || `PRD-${String(p.id).padStart(4, "0")}`}
+                          {" • "}Stock: {p.stock_actual ?? 0}
+                          {p.medida_especificacion ? ` • ${p.medida_especificacion}` : ""}
+                          {" • "}Aplica: {p.aplica_a === "moto" ? "Moto" : p.aplica_a === "carro" ? "Carro" : "Ambos"}
+                        </span>
+
+                        {!vehiculoSel && (
+                          <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 9, color: C.orange }}>
+                            Selecciona un vehículo para validar compatibilidad.
+                          </span>
+                        )}
+
+                        {vehiculoSel && !compatible && (
+                          <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 9, color: C.red }}>
+                            NO COMPATIBLE con el vehículo seleccionado.
+                          </span>
+                        )}
+
+                        {vehiculoSel && compatible && (
+                          <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 9, color: C.green }}>
+                            Compatible
+                          </span>
+                        )}
+                      </div>
+
+                      <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.red, whiteSpace: "nowrap" }}>
+                        {formatMoney(p.precio_venta)}
                       </span>
                     </div>
-                    <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.red, whiteSpace: "nowrap" }}>
-                      {formatMoney(p.precio_venta)}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -3036,6 +3142,22 @@ function InventarioScreen() {
   const [busquedaInventario, setBusquedaInventario] = useState("");
   const [mostrarNuevoProducto, setMostrarNuevoProducto] = useState(false);
   const [guardandoProducto, setGuardandoProducto] = useState(false);
+  const [mostrarEditarProducto, setMostrarEditarProducto] = useState(false);
+  const [guardandoEdicionProducto, setGuardandoEdicionProducto] = useState(false);
+  const [mensajeInventario, setMensajeInventario] = useState(null);
+
+  const [productoEditForm, setProductoEditForm] = useState({
+    id: null,
+    nombre: "",
+    codigo_sku: "",
+    categoria: "goma",
+    marca: "",
+    medida_especificacion: "",
+    aplica_a: "carro",
+    precio_venta: "",
+    stock_minimo: "1",
+  });
+
   const [productoForm, setProductoForm] = useState({
     nombre: "",
     codigo_sku: "",
@@ -3108,6 +3230,86 @@ function InventarioScreen() {
     setGuardandoProducto(false);
   }
 
+
+  function abrirEditarProducto(producto) {
+    setProductoEditForm({
+      id: producto.id,
+      nombre: producto.nombre || "",
+      codigo_sku: producto.codigo_sku || "",
+      categoria: producto.categoria || "goma",
+      marca: producto.marca || "",
+      medida_especificacion: producto.medida_especificacion || "",
+      aplica_a: producto.aplica_a || "carro",
+      precio_venta: String(producto.precio_venta ?? ""),
+      stock_minimo: String(producto.stock_minimo ?? 0),
+    });
+    setMensajeInventario(null);
+    setMostrarEditarProducto(true);
+  }
+
+  async function guardarEdicionProducto() {
+    if (!productoEditForm.id) return;
+
+    if (!productoEditForm.nombre.trim() || !productoEditForm.categoria || !productoEditForm.precio_venta) {
+      setMensajeInventario({
+        tipo: "error",
+        texto: "Nombre, categoría y precio de venta son obligatorios.",
+      });
+      return;
+    }
+
+    const precio = Number(productoEditForm.precio_venta);
+    const stockMinimo = Math.max(0, parseInt(productoEditForm.stock_minimo || "0", 10));
+
+    if (!Number.isFinite(precio) || precio < 0) {
+      setMensajeInventario({
+        tipo: "error",
+        texto: "El precio de venta no es válido.",
+      });
+      return;
+    }
+
+    setGuardandoEdicionProducto(true);
+    setMensajeInventario(null);
+
+    const { data, error } = await supabase
+      .from("productos")
+      .update({
+        nombre: productoEditForm.nombre.trim(),
+        codigo_sku: productoEditForm.codigo_sku.trim() || null,
+        categoria: productoEditForm.categoria,
+        marca: productoEditForm.marca.trim() || null,
+        medida_especificacion: productoEditForm.medida_especificacion.trim() || null,
+        aplica_a: productoEditForm.aplica_a,
+        precio_venta: precio,
+        stock_minimo: stockMinimo,
+      })
+      .eq("id", productoEditForm.id)
+      .select()
+      .single();
+
+    if (error) {
+      setMensajeInventario({
+        tipo: "error",
+        texto: "No se pudo editar el producto: " + error.message,
+      });
+      setGuardandoEdicionProducto(false);
+      return;
+    }
+
+    setProductos((prev) =>
+      prev
+        .map((p) => (p.id === data.id ? { ...p, ...data } : p))
+        .sort((a, b) => a.nombre.localeCompare(b.nombre))
+    );
+
+    setMostrarEditarProducto(false);
+    setMensajeInventario({
+      tipo: "exito",
+      texto: `${data.nombre} actualizado correctamente.`,
+    });
+    setGuardandoEdicionProducto(false);
+  }
 
   async function cargarProductos() {
     setLoading(true);
@@ -3196,6 +3398,114 @@ function InventarioScreen() {
     return aplicaFiltro && texto.includes(busquedaInventario.toLowerCase());
   });
 
+  const editarProductoModal = mostrarEditarProducto ? (
+    <Modal
+      title="Editar producto"
+      subtitle="Corrige los datos del producto. El stock actual se modifica únicamente desde Entrada / Salida para conservar el historial."
+      onClose={() => {
+        if (!guardandoEdicionProducto) setMostrarEditarProducto(false);
+      }}
+      width={760}
+    >
+      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
+          <FormField
+            label="Nombre del producto"
+            required
+            value={productoEditForm.nombre}
+            onChange={(v) => setProductoEditForm((f) => ({ ...f, nombre: v }))}
+          />
+
+          <FormField
+            label="Código / SKU"
+            value={productoEditForm.codigo_sku}
+            onChange={(v) => setProductoEditForm((f) => ({ ...f, codigo_sku: v.toUpperCase() }))}
+          />
+
+          <div>
+            <label style={labelStyle()}>Categoría *</label>
+            <select
+              value={productoEditForm.categoria}
+              onChange={(e) => setProductoEditForm((f) => ({ ...f, categoria: e.target.value }))}
+              style={inputStyle()}
+            >
+              <option value="goma">Goma</option>
+              <option value="camara">Cámara</option>
+              <option value="valvula">Válvula</option>
+              <option value="parche">Parche</option>
+              <option value="aro">Aro</option>
+              <option value="liquido_sellante">Líquido sellante</option>
+              <option value="herramienta">Herramienta</option>
+              <option value="otro">Otro</option>
+            </select>
+          </div>
+
+          <FormField
+            label="Marca"
+            value={productoEditForm.marca}
+            onChange={(v) => setProductoEditForm((f) => ({ ...f, marca: v }))}
+          />
+
+          <FormField
+            label="Medida / especificación"
+            value={productoEditForm.medida_especificacion}
+            onChange={(v) => setProductoEditForm((f) => ({ ...f, medida_especificacion: v }))}
+          />
+
+          <div>
+            <label style={labelStyle()}>Compatible con *</label>
+            <select
+              value={productoEditForm.aplica_a}
+              onChange={(e) => setProductoEditForm((f) => ({ ...f, aplica_a: e.target.value }))}
+              style={inputStyle()}
+            >
+              <option value="carro">Vehículo de 4 ruedas</option>
+              <option value="moto">Motocicleta</option>
+              <option value="ambos">Ambos</option>
+            </select>
+          </div>
+
+          <FormField
+            label="Precio de venta (RD$)"
+            required
+            type="number"
+            value={productoEditForm.precio_venta}
+            onChange={(v) => setProductoEditForm((f) => ({ ...f, precio_venta: v }))}
+          />
+
+          <FormField
+            label="Stock mínimo"
+            type="number"
+            value={productoEditForm.stock_minimo}
+            onChange={(v) => setProductoEditForm((f) => ({ ...f, stock_minimo: v }))}
+          />
+        </div>
+
+        <div style={{ padding: 11, background: C.orangeBg, borderRadius: 8, fontFamily: "Inter, sans-serif", fontSize: 10, color: C.orange }}>
+          Stock actual: {productos.find((p) => p.id === productoEditForm.id)?.stock_actual ?? 0} uds. Para corregir existencias usa Entrada / Salida de Stock; no se edita directamente aquí.
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+          <button
+            onClick={() => setMostrarEditarProducto(false)}
+            disabled={guardandoEdicionProducto}
+            style={{ padding: "10px 16px", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 7, cursor: "pointer", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.ink }}
+          >
+            CANCELAR
+          </button>
+
+          <button
+            onClick={guardarEdicionProducto}
+            disabled={guardandoEdicionProducto}
+            style={{ display: "flex", alignItems: "center", gap: 7, padding: "10px 18px", background: C.red, border: "none", borderRadius: 7, cursor: guardandoEdicionProducto ? "default" : "pointer", opacity: guardandoEdicionProducto ? 0.65 : 1, fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.white }}
+          >
+            <Save size={14} /> {guardandoEdicionProducto ? "GUARDANDO..." : "GUARDAR CAMBIOS"}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  ) : null;
+
   const nuevoProductoModal = mostrarNuevoProducto ? (
     <Modal
       title="Registrar nuevo producto"
@@ -3255,7 +3565,33 @@ function InventarioScreen() {
   return (
     <>
       {nuevoProductoModal}
-      <PageHeader title="Inventario de Taller" subtitle="Busque y ajuste gomas y accesorios para motocicletas y automóviles." />
+      {editarProductoModal}
+      <PageHeader title="Inventario de Taller" subtitle="Busque, edite y ajuste gomas y accesorios para motocicletas y automóviles." />
+
+      {mensajeInventario && (
+        <div style={{ padding: "14px 32px 0" }}>
+          <div
+            style={{
+              padding: 12,
+              borderRadius: 8,
+              background: mensajeInventario.tipo === "exito" ? C.greenBg : C.redBg,
+              border: `1px solid ${mensajeInventario.tipo === "exito" ? "#C8E6C9" : "#FFCDD2"}`,
+            }}
+          >
+            <span
+              style={{
+                fontFamily: "Inter, sans-serif",
+                fontWeight: 600,
+                fontSize: 12,
+                color: mensajeInventario.tipo === "exito" ? C.green : C.red,
+              }}
+            >
+              {mensajeInventario.texto}
+            </span>
+          </div>
+        </div>
+      )}
+
       <div className="gx-responsive-wrap" style={{ padding: 32, display: "flex", gap: 24, flexWrap: "wrap" }}>
         {/* Left */}
         <div className="gx-wide-column gx-card-mobile" style={{ ...cardStyle, flex: "2 1 500px", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
@@ -3300,6 +3636,7 @@ function InventarioScreen() {
               <span style={{ flex: 1, fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.white }}>NEUMÁTICO / DETALLE</span>
               <span style={{ flex: "0 0 100px", textAlign: "center", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.white }}>DISPONIBILIDAD</span>
               <span style={{ flex: "0 0 110px", textAlign: "center", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.white }}>ESTADO</span>
+              <span style={{ flex: "0 0 70px", textAlign: "center", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.white }}>EDITAR</span>
             </div>
             {loading && (
               <div style={{ padding: 20, fontFamily: "Inter, sans-serif", fontSize: 13, color: C.sub }}>Cargando inventario...</div>
@@ -3331,10 +3668,35 @@ function InventarioScreen() {
                     <div style={{ fontFamily: "Inter, sans-serif", fontSize: 11, color: C.sub }}>
                       Código: {p.codigo_sku || `PRD-${String(p.id).padStart(4, "0")}`} • Categoría: {(p.categoria || "—").replaceAll("_", " ")} • Marca: {p.marca || "—"} • Medida: {p.medida_especificacion || "—"}
                     </div>
+                    <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 10, color: p.aplica_a === "moto" ? C.orange : p.aplica_a === "carro" ? C.red : C.green, marginTop: 3 }}>
+                      Aplica a: {p.aplica_a === "moto" ? "Motocicleta" : p.aplica_a === "carro" ? "Vehículo de 4 ruedas" : "Ambos"}
+                    </div>
                   </div>
                   <span style={{ flex: "0 0 100px", textAlign: "center", fontFamily: "Inter, sans-serif", fontWeight: 600, fontSize: 13, color: C.ink }}>{p.stock_actual} uds</span>
                   <div style={{ flex: "0 0 110px", display: "flex", justifyContent: "center" }}>
                     <span style={{ background: s.bg, color: s.color, borderRadius: 6, padding: "4px 10px", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11 }}>{status}</span>
+                  </div>
+                  <div style={{ flex: "0 0 70px", display: "flex", justifyContent: "center" }}>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        abrirEditarProducto(p);
+                      }}
+                      title="Editar producto"
+                      style={{
+                        width: 34,
+                        height: 34,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        border: `1px solid ${C.border}`,
+                        background: C.white,
+                        borderRadius: 7,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Pencil size={14} color={C.ink} />
+                    </button>
                   </div>
                 </div>
               );
