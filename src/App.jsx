@@ -1152,8 +1152,19 @@ function DashboardScreen({ setActive }) {
           {metrics.map((m) => (
             <div key={m.label} style={{ ...cardStyle, flex: "1 1 240px", padding: 20, display: "flex", flexDirection: "column", gap: 12, opacity: cargandoMetricas ? 0.65 : 1 }}>
               <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 600, fontSize: 13, color: C.sub, textTransform: "uppercase" }}>{m.label}</div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 800, fontSize: 28, color: C.ink }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "nowrap" }}>
+                <div
+                  style={{
+                    fontFamily: "Inter, sans-serif",
+                    fontWeight: 800,
+                    fontSize: 24,
+                    lineHeight: 1.1,
+                    color: C.ink,
+                    whiteSpace: "nowrap",
+                    flexShrink: 0,
+                    letterSpacing: "-0.3px",
+                  }}
+                >
                   {cargandoMetricas ? "..." : m.value}
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
@@ -2417,6 +2428,7 @@ function FacturasScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [busqueda, setBusqueda] = useState("");
+  const [buscadorFacturasActivo, setBuscadorFacturasActivo] = useState(false);
   const [estadoFiltro, setEstadoFiltro] = useState("todas");
   const [facturaActiva, setFacturaActiva] = useState(null);
   const [facturaPorCobrar, setFacturaPorCobrar] = useState(null);
@@ -2700,6 +2712,26 @@ function FacturasScreen() {
     cargarFacturas();
   }, []);
 
+  const clientesConFacturas = Array.from(
+    new Map(
+      facturas
+        .map((f) => facturaCliente(f))
+        .filter((c) => c?.id)
+        .map((c) => [c.id, c])
+    ).values()
+  ).sort((a, b) => (a.nombre_completo || "").localeCompare(b.nombre_completo || ""));
+
+  const clientesFacturasFiltrados = clientesConFacturas.filter((c) => {
+    const q = busqueda.trim().toLowerCase();
+    if (!q) return true;
+
+    return (
+      (c.nombre_completo || "").toLowerCase().includes(q) ||
+      (c.telefono || "").toLowerCase().includes(q) ||
+      (c.cedula_rnc || "").toLowerCase().includes(q)
+    );
+  });
+
   const facturasFiltradas = facturas.filter((f) => {
     const cliente = facturaCliente(f);
     const vehiculo = facturaVehiculo(f);
@@ -2708,12 +2740,9 @@ function FacturasScreen() {
     const coincideEstado = estadoFiltro === "todas" || f.estado === estadoFiltro;
     const coincideTexto =
       !q ||
-      (f.numero_factura || "").toLowerCase().includes(q) ||
       (cliente.nombre_completo || "").toLowerCase().includes(q) ||
       (cliente.cedula_rnc || "").toLowerCase().includes(q) ||
-      (vehiculo.placa || "").toLowerCase().includes(q) ||
-      (vehiculo.marca || "").toLowerCase().includes(q) ||
-      (vehiculo.modelo || "").toLowerCase().includes(q);
+      (cliente.telefono || "").toLowerCase().includes(q);
 
     return coincideEstado && coincideTexto;
   });
@@ -2977,14 +3006,83 @@ function FacturasScreen() {
 
       <div style={{ padding: 32, display: "flex", flexDirection: "column", gap: 18 }}>
         <div style={{ ...cardStyle, padding: 18, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-          <div style={{ flex: "1 1 320px", display: "flex", alignItems: "center", gap: 8, padding: 11, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8 }}>
-            <Search size={16} color={C.sub} />
-            <input
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar por factura, cliente, cédula/RNC o placa..."
-              style={{ flex: 1, border: "none", outline: "none", background: "transparent", fontFamily: "Inter, sans-serif", fontSize: 12, color: C.ink }}
-            />
+          <div style={{ position: "relative", flex: "1 1 320px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: 11, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8 }}>
+              <Search size={16} color={C.sub} />
+              <input
+                value={busqueda}
+                onFocus={() => setBuscadorFacturasActivo(true)}
+                onBlur={() => setTimeout(() => setBuscadorFacturasActivo(false), 180)}
+                onChange={(e) => {
+                  setBusqueda(e.target.value);
+                  setBuscadorFacturasActivo(true);
+                }}
+                placeholder="Buscar facturas por cliente, teléfono o cédula/RNC..."
+                style={{ flex: 1, border: "none", outline: "none", background: "transparent", fontFamily: "Inter, sans-serif", fontSize: 12, color: C.ink }}
+              />
+              {busqueda && (
+                <button
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setBusqueda("");
+                    setBuscadorFacturasActivo(true);
+                  }}
+                  title="Limpiar búsqueda"
+                  style={{ border: "none", background: "transparent", cursor: "pointer", padding: 2 }}
+                >
+                  <X size={14} color={C.sub} />
+                </button>
+              )}
+            </div>
+
+            {buscadorFacturasActivo && (
+              <div
+                style={{
+                  position: "absolute",
+                  zIndex: 30,
+                  top: "calc(100% + 5px)",
+                  left: 0,
+                  right: 0,
+                  maxHeight: 250,
+                  overflowY: "auto",
+                  background: C.white,
+                  border: `1px solid ${C.border}`,
+                  borderRadius: 8,
+                  boxShadow: "0 8px 22px rgba(0,0,0,0.12)",
+                }}
+              >
+                {clientesFacturasFiltrados.length === 0 ? (
+                  <div style={{ padding: 12, fontFamily: "Inter, sans-serif", fontSize: 11, color: C.sub }}>
+                    No hay clientes con facturas que coincidan.
+                  </div>
+                ) : (
+                  clientesFacturasFiltrados.map((c) => (
+                    <div
+                      key={c.id}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setBusqueda(c.nombre_completo || "");
+                        setBuscadorFacturasActivo(false);
+                      }}
+                      style={{
+                        padding: "10px 12px",
+                        borderBottom: `1px solid ${C.border}`,
+                        cursor: "pointer",
+                        background: C.white,
+                      }}
+                    >
+                      <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.ink }}>
+                        {c.nombre_completo}
+                      </div>
+                      <div style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.sub, marginTop: 3 }}>
+                        {c.telefono || "Sin teléfono"}
+                        {c.cedula_rnc ? ` • ${c.cedula_rnc}` : ""}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
           </div>
 
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -3171,6 +3269,7 @@ function InventarioScreen() {
   const [movimientos, setMovimientos] = useState([]);
 
   const [busquedaInventario, setBusquedaInventario] = useState("");
+  const [buscadorInventarioActivo, setBuscadorInventarioActivo] = useState(false);
   const [mostrarNuevoProducto, setMostrarNuevoProducto] = useState(false);
   const [guardandoProducto, setGuardandoProducto] = useState(false);
   const [mostrarEditarProducto, setMostrarEditarProducto] = useState(false);
@@ -3425,7 +3524,7 @@ function InventarioScreen() {
 
   const productosFiltrados = productos.filter((p) => {
     const aplicaFiltro = filter === "Todos" || p.aplica_a === filter.toLowerCase() || p.aplica_a === "ambos";
-    const texto = `${p.nombre || ""} ${p.marca || ""} ${p.medida_especificacion || ""}`.toLowerCase();
+    const texto = `${p.nombre || ""} ${p.codigo_sku || ""} ${p.categoria || ""} ${p.marca || ""} ${p.medida_especificacion || ""} ${p.aplica_a || ""}`.toLowerCase();
     return aplicaFiltro && texto.includes(busquedaInventario.toLowerCase());
   });
 
@@ -3627,14 +3726,93 @@ function InventarioScreen() {
         {/* Left */}
         <div className="gx-wide-column gx-card-mobile" style={{ ...cardStyle, flex: "2 1 500px", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: 10, background: C.bg, borderRadius: 8, minWidth: 260, flex: "1 1 260px" }}>
-              <Search size={16} color="#9E9E9E" />
-              <input
-                value={busquedaInventario}
-                onChange={(e) => setBusquedaInventario(e.target.value)}
-                placeholder="Buscar marca, medida o producto..."
-                style={{ border: "none", background: "transparent", outline: "none", fontFamily: "Inter, sans-serif", fontSize: 13, color: C.ink, width: "100%" }}
-              />
+            <div style={{ position: "relative", minWidth: 260, flex: "1 1 260px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, padding: 10, background: C.bg, borderRadius: 8 }}>
+                <Search size={16} color="#9E9E9E" />
+                <input
+                  value={busquedaInventario}
+                  onFocus={() => setBuscadorInventarioActivo(true)}
+                  onBlur={() => setTimeout(() => setBuscadorInventarioActivo(false), 180)}
+                  onChange={(e) => {
+                    setBusquedaInventario(e.target.value);
+                    setBuscadorInventarioActivo(true);
+                  }}
+                  placeholder="Buscar producto, SKU, marca, medida o categoría..."
+                  style={{ border: "none", background: "transparent", outline: "none", fontFamily: "Inter, sans-serif", fontSize: 13, color: C.ink, width: "100%" }}
+                />
+                {busquedaInventario && (
+                  <button
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setBusquedaInventario("");
+                      setBuscadorInventarioActivo(true);
+                    }}
+                    title="Limpiar búsqueda"
+                    style={{ border: "none", background: "transparent", cursor: "pointer", padding: 2 }}
+                  >
+                    <X size={14} color={C.sub} />
+                  </button>
+                )}
+              </div>
+
+              {buscadorInventarioActivo && (
+                <div
+                  style={{
+                    position: "absolute",
+                    zIndex: 30,
+                    top: "calc(100% + 5px)",
+                    left: 0,
+                    right: 0,
+                    maxHeight: 260,
+                    overflowY: "auto",
+                    background: C.white,
+                    border: `1px solid ${C.border}`,
+                    borderRadius: 8,
+                    boxShadow: "0 8px 22px rgba(0,0,0,0.12)",
+                  }}
+                >
+                  {productosFiltrados.length === 0 ? (
+                    <div style={{ padding: 12, fontFamily: "Inter, sans-serif", fontSize: 11, color: C.sub }}>
+                      No hay productos que coincidan.
+                    </div>
+                  ) : (
+                    productosFiltrados.map((p) => (
+                      <div
+                        key={p.id}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setBusquedaInventario(p.nombre || "");
+                          setSelectedProductId(p.id);
+                          setBuscadorInventarioActivo(false);
+                        }}
+                        style={{
+                          padding: "10px 12px",
+                          borderBottom: `1px solid ${C.border}`,
+                          cursor: "pointer",
+                          background: selectedProductId === p.id ? C.orangeBg : C.white,
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.ink }}>
+                              {p.nombre}
+                            </div>
+                            <div style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.sub, marginTop: 3 }}>
+                              {p.codigo_sku || `PRD-${String(p.id).padStart(4, "0")}`}
+                              {" • "}{p.marca || "Sin marca"}
+                              {p.medida_especificacion ? ` • ${p.medida_especificacion}` : ""}
+                              {" • "}{p.aplica_a === "moto" ? "Moto" : p.aplica_a === "carro" ? "Carro" : "Ambos"}
+                            </div>
+                          </div>
+                          <strong style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.ink, whiteSpace: "nowrap" }}>
+                            {p.stock_actual} uds
+                          </strong>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               {["Todos", "Carro", "Moto"].map((f) => (
