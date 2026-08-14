@@ -129,6 +129,11 @@ function formatMoney(value) {
 }
 
 
+const CURRENT_OPERATOR = {
+  nombre: "Carlos Mendoza",
+  rol: "Operador de Caja",
+};
+
 const BUSINESS_INFO = {
   nombre: "GOMAEXPRESS",
   subtitulo: "Express Service",
@@ -4815,6 +4820,7 @@ function CajaScreen() {
       .insert({
         fondo_inicial: fondoNum,
         estado: "abierta",
+        cajero_nombre: CURRENT_OPERATOR.nombre,
       })
       .select()
       .single();
@@ -4985,6 +4991,7 @@ function CajaScreen() {
       !q ||
       String(cierre.id).includes(q) ||
       (cierre.observaciones || "").toLowerCase().includes(q) ||
+      (cierre.cajero_nombre || "").toLowerCase().includes(q) ||
       (cierre.cerrado_en
         ? new Date(cierre.cerrado_en).toLocaleDateString("es-DO").toLowerCase().includes(q)
         : false);
@@ -5051,10 +5058,11 @@ function CajaScreen() {
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
               {/* Datos principales */}
-              <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 10 }}>
+              <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
                 {[
                   ["APERTURA", cierreDetalle.abierto_en ? new Date(cierreDetalle.abierto_en).toLocaleString("es-DO", { dateStyle: "short", timeStyle: "short" }) : "—"],
                   ["CIERRE", cierreDetalle.cerrado_en ? new Date(cierreDetalle.cerrado_en).toLocaleString("es-DO", { dateStyle: "short", timeStyle: "short" }) : "—"],
+                  ["CAJERO DE TURNO", cierreDetalle.cajero_nombre || "No registrado"],
                   ["FONDO INICIAL", formatMoney(cierreDetalle.fondo_inicial)],
                   ["TOTAL COBRADO", formatMoney(cierreDetalle.total_cobrado)],
                 ].map(([label, value]) => (
@@ -5144,16 +5152,16 @@ function CajaScreen() {
               {/* Movimientos manuales */}
               <div className="gx-card-mobile" style={{ border: `1px solid ${C.border}`, borderRadius: 10, padding: 16 }}>
                 <div style={{ fontFamily: "Gabarito, sans-serif", fontWeight: 800, fontSize: 15, color: C.ink, marginBottom: 12 }}>
-                  Entradas, Gastos y Retiros
+                  Entradas y Retiros de Efectivo
                 </div>
 
                 <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
                   <div style={{ flex: "1 1 180px", padding: 11, background: C.greenBg, borderRadius: 7 }}>
-                    <div style={{ fontFamily: "Inter, sans-serif", fontSize: 9, color: C.sub }}>ENTRADAS MANUALES</div>
+                    <div style={{ fontFamily: "Inter, sans-serif", fontSize: 9, color: C.sub }}>ENTRADAS DE EFECTIVO</div>
                     <strong style={{ fontFamily: "Inter, sans-serif", fontSize: 14, color: C.green }}>{formatMoney(entradasDetalle)}</strong>
                   </div>
                   <div style={{ flex: "1 1 180px", padding: 11, background: C.redBg, borderRadius: 7 }}>
-                    <div style={{ fontFamily: "Inter, sans-serif", fontSize: 9, color: C.sub }}>SALIDAS / GASTOS</div>
+                    <div style={{ fontFamily: "Inter, sans-serif", fontSize: 9, color: C.sub }}>RETIROS DE EFECTIVO</div>
                     <strong style={{ fontFamily: "Inter, sans-serif", fontSize: 14, color: C.red }}>{formatMoney(salidasDetalle)}</strong>
                   </div>
                 </div>
@@ -5245,7 +5253,7 @@ function CajaScreen() {
               {[
                 ["Fondo inicial", fondo],
                 ["Cobros en efectivo", totalEfectivo],
-                ["Entradas manuales", entradasManuales],
+                ["Entradas de efectivo", entradasManuales],
                 ["Salidas manuales", salidasManuales],
                 ["Efectivo esperado", efectivoEsperado],
                 ["Efectivo contado", contado],
@@ -5343,7 +5351,7 @@ function CajaScreen() {
             <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "8px 11px", background: C.greenBg, borderRadius: 7 }}>
               <UnlockKeyhole size={14} color={C.green} />
               <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 10, color: C.green }}>
-                CAJA ABIERTA • {new Date(cajaActual.abierto_en).toLocaleString("es-DO", { dateStyle: "short", timeStyle: "short" })}
+                CAJA ABIERTA • {cajaActual.cajero_nombre || CURRENT_OPERATOR.nombre} • {new Date(cajaActual.abierto_en).toLocaleString("es-DO", { dateStyle: "short", timeStyle: "short" })}
               </span>
             </div>
           ) : (
@@ -5445,6 +5453,31 @@ function CajaScreen() {
           </div>
         ) : (
           <>
+            <div
+              className="gx-card-mobile"
+              style={{
+                ...cardStyle,
+                padding: 16,
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 14,
+                flexWrap: "wrap",
+              }}
+            >
+              <div>
+                <div style={{ fontFamily: "Inter, sans-serif", fontSize: 9, fontWeight: 700, color: C.sub, textTransform: "uppercase" }}>
+                  Cajero de turno
+                </div>
+                <div style={{ fontFamily: "Gabarito, sans-serif", fontWeight: 800, fontSize: 16, color: C.ink, marginTop: 3 }}>
+                  {cajaActual.cajero_nombre || CURRENT_OPERATOR.nombre}
+                </div>
+              </div>
+              <div style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.sub }}>
+                Apertura: {new Date(cajaActual.abierto_en).toLocaleString("es-DO", { dateStyle: "short", timeStyle: "short" })}
+              </div>
+            </div>
+
             {/* Resumen del turno */}
             <div className="gx-dashboard-metrics" style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
               {[
@@ -5474,9 +5507,9 @@ function CajaScreen() {
               {/* Movimientos manuales */}
               <div className="gx-wide-column gx-card-mobile" style={{ ...cardStyle, flex: "1.3 1 470px", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
                 <div>
-                  <div style={{ fontFamily: "Gabarito, sans-serif", fontWeight: 800, fontSize: 17, color: C.ink }}>Movimientos de Caja</div>
+                  <div style={{ fontFamily: "Gabarito, sans-serif", fontWeight: 800, fontSize: 17, color: C.ink }}>Entradas y Retiros de Efectivo</div>
                   <div style={{ fontFamily: "Inter, sans-serif", fontSize: 11, color: C.sub, marginTop: 3 }}>
-                    Registra entradas extraordinarias, gastos o retiros realizados en efectivo.
+                    Registra efectivo agregado a la caja o dinero retirado físicamente durante el turno.
                   </div>
                 </div>
 
@@ -5496,7 +5529,7 @@ function CajaScreen() {
                       fontSize: 11,
                     }}
                   >
-                    + ENTRADA
+                    + ENTRADA DE EFECTIVO
                   </button>
 
                   <button
@@ -5514,7 +5547,7 @@ function CajaScreen() {
                       fontSize: 11,
                     }}
                   >
-                    − SALIDA / GASTO
+                    − RETIRO DE EFECTIVO
                   </button>
                 </div>
 
@@ -5536,7 +5569,7 @@ function CajaScreen() {
                     <input
                       value={conceptoMovimiento}
                       onChange={(e) => setConceptoMovimiento(e.target.value)}
-                      placeholder={tipoMovimiento === "entrada" ? "Ej: efectivo adicional para cambio" : "Ej: retiro del administrador, compra de agua..."}
+                      placeholder={tipoMovimiento === "entrada" ? "Ej: efectivo adicional para cambio" : "Ej: retiro del administrador, depósito bancario, gasto del taller..."}
                       style={inputStyle()}
                     />
                   </div>
@@ -5573,7 +5606,7 @@ function CajaScreen() {
 
                   {movimientosCaja.length === 0 ? (
                     <div style={{ padding: 12, background: C.bg, borderRadius: 7, fontFamily: "Inter, sans-serif", fontSize: 10, color: C.sub }}>
-                      No hay entradas ni salidas manuales.
+                      No hay entradas ni retiros de efectivo registrados.
                     </div>
                   ) : (
                     <div style={{ display: "flex", flexDirection: "column", gap: 7, maxHeight: 230, overflowY: "auto" }}>
@@ -5607,8 +5640,8 @@ function CajaScreen() {
                 {[
                   ["Fondo inicial", fondo, C.ink],
                   ["Cobros en efectivo", totalEfectivo, C.green],
-                  ["Entradas manuales", entradasManuales, C.green],
-                  ["Salidas / gastos", -salidasManuales, C.red],
+                  ["Entradas de efectivo", entradasManuales, C.green],
+                  ["Retiros de efectivo", -salidasManuales, C.red],
                 ].map(([label, value, color]) => (
                   <div key={label} style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
                     <span style={{ fontFamily: "Inter, sans-serif", fontSize: 11, color: C.sub }}>{label}</span>
@@ -5731,7 +5764,7 @@ function CajaScreen() {
               <input
                 value={busquedaCierre}
                 onChange={(e) => setBusquedaCierre(e.target.value)}
-                placeholder="Buscar por fecha, # de cierre u observación..."
+                placeholder="Buscar por fecha, cajero, # de cierre u observación..."
                 style={{ flex: 1, border: "none", outline: "none", background: "transparent", fontFamily: "Inter, sans-serif", fontSize: 10, color: C.ink }}
               />
             </div>
@@ -5769,16 +5802,19 @@ function CajaScreen() {
             </div>
           ) : (
             <div style={{ minWidth: 900 }}>
-              <div style={{ display: "grid", gridTemplateColumns: "145px 105px 105px 105px 115px 115px 115px 80px", gap: 8, padding: 10, background: C.ink, borderRadius: 6 }}>
-                {["CIERRE", "EFECTIVO", "TARJETA", "TRANSFER.", "COBRADO", "CONTADO", "DIFERENCIA", "VER"].map((h) => (
+              <div style={{ display: "grid", gridTemplateColumns: "145px 150px 105px 105px 105px 115px 115px 115px 80px", gap: 8, padding: 10, background: C.ink, borderRadius: 6 }}>
+                {["CIERRE", "CAJERO", "EFECTIVO", "TARJETA", "TRANSFER.", "COBRADO", "CONTADO", "DIFERENCIA", "VER"].map((h) => (
                   <span key={h} style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 9, color: C.white }}>{h}</span>
                 ))}
               </div>
 
               {cierresFiltrados.map((cierre) => (
-                <div key={cierre.id} style={{ display: "grid", gridTemplateColumns: "145px 105px 105px 105px 115px 115px 115px 80px", gap: 8, padding: "11px 10px", borderBottom: `1px solid ${C.border}`, alignItems: "center" }}>
+                <div key={cierre.id} style={{ display: "grid", gridTemplateColumns: "145px 150px 105px 105px 105px 115px 115px 115px 80px", gap: 8, padding: "11px 10px", borderBottom: `1px solid ${C.border}`, alignItems: "center" }}>
                   <span style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.sub }}>
                     {cierre.cerrado_en ? new Date(cierre.cerrado_en).toLocaleString("es-DO", { dateStyle: "short", timeStyle: "short" }) : "—"}
+                  </span>
+                  <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 10, color: C.ink }}>
+                    {cierre.cajero_nombre || "No registrado"}
                   </span>
                   <span style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.ink }}>{formatMoney(cierre.total_efectivo)}</span>
                   <span style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.ink }}>{formatMoney(cierre.total_tarjeta)}</span>
