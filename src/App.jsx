@@ -1250,12 +1250,14 @@ function FacturacionScreen() {
 
   const [clientes, setClientes] = useState([]);
   const [busquedaCliente, setBusquedaCliente] = useState("");
+  const [buscadorClienteActivo, setBuscadorClienteActivo] = useState(false);
   const [clienteId, setClienteId] = useState(null);
   const [vehiculos, setVehiculos] = useState([]);
   const [vehiculoId, setVehiculoId] = useState(null);
 
   const [productos, setProductos] = useState([]);
   const [busquedaProducto, setBusquedaProducto] = useState("");
+  const [buscadorProductoActivo, setBuscadorProductoActivo] = useState(false);
   const [items, setItems] = useState([]); // {producto_id, nombre, cantidad, precio_unitario}
 
   const [guardando, setGuardando] = useState(false);
@@ -1371,12 +1373,19 @@ function FacturacionScreen() {
     cargarVehiculos();
   }, [clienteId]);
 
-  const clientesFiltrados = clientes.filter((c) =>
-    c.nombre_completo.toLowerCase().includes(busquedaCliente.toLowerCase())
-  );
+  const clientesFiltrados = clientes.filter((c) => {
+    const q = busquedaCliente.trim().toLowerCase();
+    if (!q) return true;
+
+    return (
+      (c.nombre_completo || "").toLowerCase().includes(q) ||
+      (c.telefono || "").toLowerCase().includes(q) ||
+      (c.cedula_rnc || "").toLowerCase().includes(q)
+    );
+  });
   const productosFiltrados = productos.filter((p) => {
     const q = busquedaProducto.trim().toLowerCase();
-    if (!q) return false;
+    if (!q) return true;
 
     return (
       (p.nombre || "").toLowerCase().includes(q) ||
@@ -1442,6 +1451,7 @@ function FacturacionScreen() {
       }];
     });
     setBusquedaProducto("");
+    setBuscadorProductoActivo(false);
   }
 
   function quitarItem(producto_id) {
@@ -1919,13 +1929,18 @@ function FacturacionScreen() {
               <input
                 type="text"
                 value={busquedaCliente}
-                onChange={(e) => setBusquedaCliente(e.target.value)}
-                placeholder="Buscar cliente por nombre..."
+                onFocus={() => setBuscadorClienteActivo(true)}
+                onBlur={() => setTimeout(() => setBuscadorClienteActivo(false), 180)}
+                onChange={(e) => {
+                  setBusquedaCliente(e.target.value);
+                  setBuscadorClienteActivo(true);
+                }}
+                placeholder="Buscar por nombre, teléfono o cédula/RNC..."
                 style={{ flex: 1, border: "none", background: "transparent", outline: "none", fontFamily: "Inter, sans-serif", fontSize: 13, color: C.ink }}
               />
             </div>
-            {busquedaCliente && (
-              <div style={{ maxHeight: 140, overflowY: "auto", border: `1px solid ${C.border}`, borderRadius: 8 }}>
+            {buscadorClienteActivo && (
+              <div style={{ maxHeight: 180, overflowY: "auto", border: `1px solid ${C.border}`, borderRadius: 8, background: C.white, boxShadow: "0 6px 18px rgba(0,0,0,0.08)" }}>
                 {clientesFiltrados.length === 0 && (
                   <div style={{ padding: 10, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                       <span style={{ fontFamily: "Inter, sans-serif", fontSize: 12, color: C.sub }}>No se encontró el cliente.</span>
@@ -1940,10 +1955,18 @@ function FacturacionScreen() {
                 {clientesFiltrados.map((c) => (
                   <div
                     key={c.id}
-                    onClick={() => { setClienteId(c.id); setBusquedaCliente(""); }}
+                    onClick={() => {
+                      setClienteId(c.id);
+                      setBusquedaCliente("");
+                      setBuscadorClienteActivo(false);
+                    }}
                     style={{ padding: 10, cursor: "pointer", fontFamily: "Inter, sans-serif", fontSize: 13, color: C.ink, borderBottom: `1px solid ${C.border}` }}
                   >
-                    {c.nombre_completo}
+                    <div style={{ fontWeight: 700 }}>{c.nombre_completo}</div>
+                    <div style={{ marginTop: 3, fontSize: 10, color: C.sub }}>
+                      {c.telefono || "Sin teléfono"}
+                      {c.cedula_rnc ? ` • ${c.cedula_rnc}` : ""}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -2063,14 +2086,22 @@ function FacturacionScreen() {
                 <input
                   type="text"
                   value={busquedaProducto}
-                  onChange={(e) => setBusquedaProducto(e.target.value)}
+                  onFocus={() => setBuscadorProductoActivo(true)}
+                  onBlur={() => setTimeout(() => setBuscadorProductoActivo(false), 180)}
+                  onChange={(e) => {
+                    setBusquedaProducto(e.target.value);
+                    setBuscadorProductoActivo(true);
+                  }}
                   placeholder="Escriba código, SKU, nombre, marca o medida..."
                   style={{ flex: 1, border: "none", background: "transparent", outline: "none", fontFamily: "Inter, sans-serif", fontSize: 13, color: C.ink }}
                 />
               </div>
               <button
                 type="button"
-                onClick={() => setBusquedaProducto((q) => q.trim())}
+                onClick={() => {
+                  setBusquedaProducto((q) => q.trim());
+                  setBuscadorProductoActivo(true);
+                }}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -2090,8 +2121,8 @@ function FacturacionScreen() {
                 BUSCAR
               </button>
             </div>
-            {busquedaProducto && (
-              <div style={{ position: "absolute", zIndex: 10, top: "100%", left: 0, right: 0, background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, maxHeight: 220, overflowY: "auto", boxShadow: "0px 4px 16px rgba(0,0,0,0.1)" }}>
+            {buscadorProductoActivo && (
+              <div style={{ position: "absolute", zIndex: 10, top: "100%", left: 0, right: 0, marginTop: 4, background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, maxHeight: 300, overflowY: "auto", boxShadow: "0px 8px 22px rgba(0,0,0,0.12)" }}>
                 {productosFiltrados.length === 0 && (
                   <div style={{ padding: 10, fontFamily: "Inter, sans-serif", fontSize: 12, color: C.sub }}>Sin resultados en inventario.</div>
                 )}
@@ -2336,15 +2367,15 @@ function FacturacionScreen() {
             <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 220 }}>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <span style={{ fontFamily: "Inter, sans-serif", fontSize: 13, color: C.sub }}>Subtotal sin ITBIS:</span>
-                <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 600, fontSize: 13, color: C.ink }}>RD$ {subtotal.toLocaleString()}.00</span>
+                <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 600, fontSize: 13, color: C.ink }}>{formatMoney(subtotal)}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <span style={{ fontFamily: "Inter, sans-serif", fontSize: 13, color: C.sub }}>ITBIS incluido (18%):</span>
-                <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 600, fontSize: 13, color: C.ink }}>RD$ {itbis.toLocaleString()}.00</span>
+                <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 600, fontSize: 13, color: C.ink }}>{formatMoney(itbis)}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", paddingTop: 8, borderTop: `1px solid ${C.border}` }}>
                 <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 15, color: C.ink }}>Total Neto:</span>
-                <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 800, fontSize: 18, color: C.red }}>RD$ {total.toLocaleString()}.00</span>
+                <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 800, fontSize: 18, color: C.red }}>{formatMoney(total)}</span>
               </div>
             </div>
           </div>
