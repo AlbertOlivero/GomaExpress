@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import {
   Gauge, Receipt, CircleDot, Users, BarChart3, Search, Wrench, History, Eye,
   Printer, Share2, ShieldAlert, FilePlus, UserPlus, Box, ArrowUpRight,
-  ArrowDownRight, ArrowRight, Calendar, Car, Bike, X, Plus, Save, RefreshCw, Trash2, CheckCircle2, AlertCircle, PackagePlus, UserRoundPlus, Pencil,
+  ArrowDownRight, ArrowRight, Calendar, Car, Bike, X, Key, Plus, Save, RefreshCw, Trash2, CheckCircle2, AlertCircle, PackagePlus, UserRoundPlus, Pencil,
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
 
@@ -4486,7 +4486,22 @@ function ClientesScreen() {
             <>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                  <div style={{ width: 52, height: 52, borderRadius: 26, background: "#D9D9D9" }} />
+                  <div
+                    title="Cliente de servicio / reparación"
+                    style={{
+                      width: 52,
+                      height: 52,
+                      borderRadius: 26,
+                      background: C.redBg,
+                      border: `1px solid ${C.red}`,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Key size={24} color={C.red} strokeWidth={2.2} />
+                  </div>
                   <div>
                     <div style={{ fontFamily: "Gabarito, sans-serif", fontWeight: 800, fontSize: 20, color: C.ink }}>{clienteActivo.nombre_completo}</div>
                     <span style={{ background: C.orangeBg, color: C.orange, borderRadius: 4, padding: "2px 8px", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 10 }}>Cliente</span>
