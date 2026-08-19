@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import {
   Gauge, Receipt, CircleDot, Users, BarChart3, Search, Wrench, History, Eye,
   Printer, Share2, ShieldAlert, FilePlus, UserPlus, Box, ArrowUpRight,
-  ArrowDownRight, ArrowRight, Calendar, Car, Bike, X, Plus, Save, RefreshCw, Trash2, CheckCircle2, AlertCircle, PackagePlus, UserRoundPlus, Pencil,
+  ArrowDownRight, ArrowRight, Calendar, Car, Bike, X, PanelLeftClose, PanelLeftOpen, Plus, Save, RefreshCw, Trash2, CheckCircle2, AlertCircle, PackagePlus, UserRoundPlus, Pencil,
   WalletCards, Banknote, CreditCard, Landmark, LockKeyhole, UnlockKeyhole, MinusCircle,
 } from "lucide-react";
 import { supabase } from "./supabaseClient";
@@ -97,7 +97,16 @@ function Modal({ title, subtitle, onClose, children, width = 620 }) {
             <div style={{ fontFamily: "Gabarito, sans-serif", fontWeight: 800, fontSize: 20, color: C.ink }}>{title}</div>
             {subtitle && <div style={{ fontFamily: "Inter, sans-serif", fontSize: 12, color: C.sub, marginTop: 4 }}>{subtitle}</div>}
           </div>
-          <button onClick={onClose} style={{ border: "none", background: C.bg, borderRadius: 7, padding: 8, cursor: "pointer" }}>
+          <button
+            onClick={onClose}
+            style={{
+              border: "none",
+              background: C.bg,
+              borderRadius: 7,
+              padding: 8,
+              cursor: "pointer",
+            }}
+          >
             <X size={16} color={C.ink} />
           </button>
         </div>
@@ -107,32 +116,248 @@ function Modal({ title, subtitle, onClose, children, width = 620 }) {
   );
 }
 
-function FormField({ label, value, onChange, placeholder, type = "text", required = false }) {
+const VALIDATION_RULES = {
+  nombre: {
+    test: (v) => /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' -]*$/.test(v || ""),
+    message: "Caracteres no compatibles. Use solo letras, espacios, guion o apóstrofe.",
+  },
+  telefono: {
+    test: (v) => String(v || "").replace(/\D/g, "").length === 10,
+    message: "El teléfono debe contener exactamente 10 dígitos.",
+  },
+  cedula: {
+    test: (v) => String(v || "").replace(/\D/g, "").length === 11,
+    message: "La cédula debe contener exactamente 11 dígitos.",
+  },
+  placa: {
+    test: (v) => /^[A-Za-z0-9-]*$/.test(v || ""),
+    message: "Caracteres no compatibles. Use solo letras, números y guion.",
+  },
+  codigo: {
+    test: (v) => /^[A-Za-z0-9._/-]*$/.test(v || ""),
+    message: "Caracteres no compatibles para este código.",
+  },
+};
+
+function validarEmailEstricto(value) {
+  const email = String(value || "").trim().toLowerCase();
+
+  if (!email) {
+    return { ok: false, mensaje: "El correo electrónico es obligatorio." };
+  }
+
+  if (email.length > 254) {
+    return { ok: false, mensaje: "El correo electrónico es demasiado largo." };
+  }
+
+  // Local part + dominio + TLD realista (2-24 letras).
+  const patron =
+    /^(?=.{1,64}@)[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/i;
+
+  if (!patron.test(email)) {
+    return {
+      ok: false,
+      mensaje: "Correo no válido. Ejemplo correcto: usuario@dominio.com",
+    };
+  }
+
+  const [local, dominio] = email.split("@");
+
+  if (
+    local.startsWith(".") ||
+    local.endsWith(".") ||
+    local.includes("..")
+  ) {
+    return {
+      ok: false,
+      mensaje: "El correo contiene puntos en una posición no válida.",
+    };
+  }
+
+  const dominiosBloqueados = [
+    "example.com",
+    "example.org",
+    "example.net",
+    "test.com",
+    "correo.com",
+    "email.com",
+    "dominio.com",
+  ];
+
+  if (dominiosBloqueados.includes(dominio)) {
+    return {
+      ok: false,
+      mensaje: "Usa un correo real; ese dominio no se admite para empleados.",
+    };
+  }
+
+  return { ok: true, mensaje: "" };
+}
+
+function soloDigitos(value) {
+  return String(value ?? "").replace(/\D/g, "");
+}
+
+function formatearTelefonoRD(value) {
+  const digits = soloDigitos(value).slice(0, 10);
+
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) {
+    return `(${digits.slice(0, 3)}) ${digits.slice(3)}`;
+  }
+
+  return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 10)}`;
+}
+
+function formatearCedulaRD(value) {
+  const digits = soloDigitos(value).slice(0, 11);
+
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 10) {
+    return `${digits.slice(0, 3)}-${digits.slice(3, 10)}`;
+  }
+
+  return `${digits.slice(0, 3)}-${digits.slice(3, 10)}-${digits.slice(10, 11)}`;
+}
+
+function aplicarFormatoCampo(validation, value) {
+  if (validation === "telefono") return formatearTelefonoRD(value);
+  if (validation === "cedula") return formatearCedulaRD(value);
+  return value;
+}
+
+function validateValue(value, { required = false, validation = null } = {}) {
+  const raw = String(value ?? "");
+  if (required && !raw.trim()) return "Este campo es obligatorio.";
+  if (raw && validation && VALIDATION_RULES[validation] && !VALIDATION_RULES[validation].test(raw)) {
+    return VALIDATION_RULES[validation].message;
+  }
+  return "";
+}
+
+function FormField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+  required = false,
+  validation = null,
+  error = "",
+  name,
+}) {
+  const localError = error || (value ? validateValue(value, { validation }) : "");
+
   return (
-    <div>
+    <div className="gx-field">
       <label style={labelStyle()}>
         {label}{required ? " *" : ""}
       </label>
       <input
+        name={name}
         type={type}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        required={required}
+        data-required={required ? "true" : undefined}
+        data-validation={validation || undefined}
+        onChange={(e) => onChange(aplicarFormatoCampo(validation, e.target.value))}
         placeholder={placeholder}
-        style={inputStyle()}
+        inputMode={validation === "telefono" || validation === "cedula" ? "numeric" : undefined}
+        maxLength={
+          validation === "telefono"
+            ? 14
+            : validation === "cedula"
+            ? 13
+            : undefined
+        }
+        className={localError ? "gx-input-error" : ""}
+        style={{
+          ...inputStyle(),
+          ...(localError
+            ? { border: `1px solid ${C.red}`, boxShadow: "0 0 0 2px rgba(211,47,47,.08)" }
+            : {}),
+        }}
       />
+      {localError && (
+        <div className="gx-field-error" style={{ marginTop: 5, fontFamily: "Inter, sans-serif", fontSize: 9, fontWeight: 700, color: C.red }}>
+          {localError}
+        </div>
+      )}
     </div>
   );
+}
+
+function validarCamposRequeridosEnScope(scope) {
+  if (!scope) return true;
+
+  const fields = Array.from(
+    scope.querySelectorAll(
+      'input[data-required="true"], select[data-required="true"], textarea[data-required="true"]'
+    )
+  );
+
+  let firstInvalid = null;
+
+  fields.forEach((field) => {
+    const value = String(field.value ?? "").trim();
+    const validation = field.dataset.validation || null;
+    const error = validateValue(value, { required: true, validation });
+
+    field.classList.toggle("gx-invalid-required", Boolean(error));
+
+    let msg = field.parentElement?.querySelector(":scope > .gx-global-field-error");
+    if (error) {
+      if (!msg) {
+        msg = document.createElement("div");
+        msg.className = "gx-global-field-error";
+        field.parentElement?.appendChild(msg);
+      }
+      msg.textContent = error;
+      if (!firstInvalid) firstInvalid = field;
+    } else if (msg) {
+      msg.remove();
+    }
+  });
+
+  if (firstInvalid) {
+    firstInvalid.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => firstInvalid.focus(), 180);
+    return false;
+  }
+
+  return true;
+}
+
+function handleGlobalValidationCapture(e) {
+  const button = e.target.closest("button");
+  if (!button || button.disabled) return;
+
+  const text = (button.textContent || "").trim().toUpperCase();
+  const shouldValidate =
+    text.includes("GUARDAR") ||
+    text.includes("REGISTRAR") ||
+    text.includes("GENERAR FACTURA") ||
+    text.includes("ABRIR CAJA") ||
+    text.includes("CONFIRMAR");
+
+  if (!shouldValidate) return;
+
+  const scope =
+    button.closest(".gx-modal-panel") ||
+    button.closest(".gx-card-mobile") ||
+    button.closest(".gx-screen-pad") ||
+    document;
+
+  if (!validarCamposRequeridosEnScope(scope)) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
 }
 
 function formatMoney(value) {
   return `RD$ ${Number(value || 0).toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-
-const CURRENT_OPERATOR = {
-  nombre: "Carlos Mendoza",
-  rol: "Operador de Caja",
-};
 
 const BUSINESS_INFO = {
   nombre: "GOMAEXPRESS",
@@ -546,6 +771,325 @@ function ResponsiveStyles() {
         font: inherit;
       }
 
+      /* --------------------------------------------------
+         HOVER / INTERACCIÓN GLOBAL
+      -------------------------------------------------- */
+      button,
+      input,
+      select,
+      textarea,
+      .gx-card-mobile,
+      .gx-dashboard-metrics > div,
+      .gx-readonly-field {
+        transition:
+          transform 160ms ease,
+          box-shadow 160ms ease,
+          border-color 160ms ease,
+          background-color 160ms ease,
+          color 160ms ease,
+          opacity 160ms ease;
+      }
+
+      /* Cualquier elemento clickable que use cursor:pointer también recibe hover */
+      div[style*="cursor: pointer"],
+      span[style*="cursor: pointer"] {
+        transition:
+          transform 160ms ease,
+          box-shadow 160ms ease,
+          border-color 160ms ease,
+          background-color 160ms ease;
+      }
+
+      div[style*="cursor: pointer"]:hover,
+      span[style*="cursor: pointer"]:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 7px 16px rgba(0,0,0,.09);
+        border-color: #D32F2F !important;
+        background-color: #FFF7F7;
+      }
+
+      /* Clientes y Servicios — hover neutro */
+      .gx-client-row,
+      .gx-service-row {
+        transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease, border-color 160ms ease;
+      }
+
+      .gx-client-row:hover,
+      .gx-service-row:hover {
+        background: #F7F7F7 !important;
+        border-color: #D0D0D0 !important;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+      }
+
+      /* Filas de Inventario — hover neutro, sin rojo */
+      .gx-inventory-row {
+        transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+      }
+
+      .gx-inventory-row:hover {
+        background: #F7F7F7 !important;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+      }
+
+      /* Listados como Directorio de clientes */
+      .gx-client-row:hover,
+      .gx-list-row:hover {
+        border-color: #D32F2F !important;
+        background: #FFF7F7 !important;
+        transform: translateX(2px);
+      }
+
+      /* Acciones rápidas del dashboard */
+      .gx-quick-action:hover {
+        border-color: #D32F2F !important;
+        transform: translateY(-3px);
+        box-shadow: 0 9px 20px rgba(0,0,0,.10) !important;
+      }
+
+      .gx-quick-action:hover svg:last-child {
+        transform: translateX(3px);
+      }
+
+      .gx-quick-action svg {
+        transition: transform 160ms ease;
+      }
+
+      /* Validation UI */
+      .gx-invalid-required,
+      .gx-input-error {
+        border: 1px solid #D32F2F !important;
+        box-shadow: 0 0 0 3px rgba(211,47,47,.09) !important;
+        background: #FFF8F8 !important;
+      }
+
+      .gx-global-field-error {
+        margin-top: 5px;
+        color: #D32F2F;
+        font-family: Inter, sans-serif;
+        font-size: 9px;
+        font-weight: 700;
+      }
+
+      /* Botones CANCELAR — mismo estilo secundario usado en Facturación */
+      .gx-btn-cancel {
+        min-height: 38px;
+        padding: 9px 16px !important;
+        background: #F7F7F7 !important;
+        color: #1C1C1C !important;
+        border: 1px solid #DEDEDE !important;
+        border-radius: 7px !important;
+        cursor: pointer !important;
+        font-family: Inter, sans-serif !important;
+        font-weight: 800 !important;
+        font-size: 11px !important;
+        opacity: 1 !important;
+        transform: none !important;
+        box-shadow: none !important;
+        filter: none !important;
+        transition: none !important;
+      }
+
+      /* Sin hover especial para CANCELAR */
+      .gx-btn-cancel:not(:disabled):hover {
+        background: #F7F7F7 !important;
+        color: #1C1C1C !important;
+        border-color: #DEDEDE !important;
+        transform: none !important;
+        box-shadow: none !important;
+        filter: none !important;
+      }
+
+      .gx-btn-cancel:not(:disabled):active {
+        background: #F7F7F7 !important;
+        color: #1C1C1C !important;
+        transform: none !important;
+        box-shadow: none !important;
+      }
+
+      .gx-btn-cancel:disabled {
+        background: #F5F5F5 !important;
+        color: #9E9E9E !important;
+        border-color: #D7D7D7 !important;
+        opacity: 0.65 !important;
+        cursor: not-allowed !important;
+      }
+
+      /* CANCELAR en Clientes y Servicios: hover neutro, sin rojo */
+      .gx-client-service-cancel {
+        min-height: 38px;
+        padding: 9px 16px !important;
+        background: #F7F7F7 !important;
+        color: #1C1C1C !important;
+        border: 1px solid #DEDEDE !important;
+        border-radius: 7px !important;
+        cursor: pointer !important;
+        font-family: Inter, sans-serif !important;
+        font-weight: 800 !important;
+        font-size: 11px !important;
+        opacity: 1 !important;
+        transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease, border-color 160ms ease !important;
+      }
+
+      .gx-client-service-cancel:not(:disabled):hover {
+        background: #EFEFEF !important;
+        color: #1C1C1C !important;
+        border-color: #C8C8C8 !important;
+        transform: translateY(-2px) !important;
+        box-shadow: 0 6px 14px rgba(0,0,0,0.10) !important;
+        filter: none !important;
+      }
+
+      .gx-client-service-cancel:not(:disabled):active {
+        transform: translateY(0) !important;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.08) !important;
+      }
+
+      /* LOGIN: evita el fondo oscuro que Chrome aplica al autorellenar */
+      .gx-login-input,
+      .gx-login-input:-webkit-autofill,
+      .gx-login-input:-webkit-autofill:hover,
+      .gx-login-input:-webkit-autofill:focus,
+      .gx-login-input:-webkit-autofill:active {
+        -webkit-text-fill-color: #1C1C1C !important;
+        caret-color: #1C1C1C !important;
+        -webkit-box-shadow: 0 0 0 1000px #FFF7F7 inset !important;
+        box-shadow: 0 0 0 1000px #FFF7F7 inset !important;
+        background-color: #FFF7F7 !important;
+        border-color: #E2CACA !important;
+        transition: background-color 9999s ease-out 0s;
+      }
+
+      .gx-login-input:focus {
+        background: #FFFFFF !important;
+      }
+
+      /* Tamaño visual uniforme en módulos operativos */
+      .gx-screen-pad {
+        font-size: 12px;
+      }
+
+      .gx-screen-pad span,
+      .gx-screen-pad p,
+      .gx-screen-pad label {
+        font-size: 11px !important;
+      }
+
+      .gx-screen-pad input,
+      .gx-screen-pad select,
+      .gx-screen-pad textarea {
+        font-size: 12px !important;
+        min-height: 38px;
+      }
+
+      .gx-table-scroll span,
+      .gx-table-scroll div {
+        font-size: 12px !important;
+        line-height: 1.35;
+      }
+
+      .gx-table-scroll button {
+        font-size: 10px !important;
+        min-height: 30px;
+      }
+
+      .gx-service-row {
+        min-height: 54px;
+      }
+
+      /* Usuarios: filas más cómodas para leer */
+      .gx-user-row {
+        min-height: 62px;
+        padding-top: 14px !important;
+        padding-bottom: 14px !important;
+      }
+
+      .gx-user-name {
+        font-size: 13px !important;
+      }
+
+      .gx-user-email {
+        font-size: 12px !important;
+      }
+
+      /* Cerrar sesión: rojo al pasar el mouse */
+      .gx-logout-btn {
+        transition: background-color 160ms ease, border-color 160ms ease,
+          transform 160ms ease, box-shadow 160ms ease !important;
+      }
+
+      .gx-logout-btn:hover {
+        background: #D32F2F !important;
+        border-color: #D32F2F !important;
+        color: #FFFFFF !important;
+        transform: translateY(-1px);
+        box-shadow: 0 5px 12px rgba(211, 47, 47, 0.20);
+      }
+
+      button:not(:disabled):hover {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
+        filter: brightness(0.97);
+      }
+
+      button:not(:disabled):active {
+        transform: translateY(0);
+        box-shadow: 0 2px 7px rgba(0, 0, 0, 0.10);
+      }
+
+      button:disabled {
+        cursor: not-allowed !important;
+      }
+
+      input:not(:disabled):hover,
+      select:not(:disabled):hover,
+      textarea:not(:disabled):hover {
+        border-color: #BDBDBD !important;
+        box-shadow: 0 0 0 2px rgba(211, 47, 47, 0.04);
+      }
+
+      input:focus,
+      select:focus,
+      textarea:focus {
+        border-color: #D32F2F !important;
+        box-shadow: 0 0 0 3px rgba(211, 47, 47, 0.10) !important;
+      }
+
+      .gx-sidebar-nav button:not(:disabled):hover {
+        background: #1C1C1C !important;
+        border-color: #2E2E2E !important;
+        transform: translateX(2px);
+      }
+
+      .gx-card-mobile:hover,
+      .gx-dashboard-metrics > div:hover {
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.08) !important;
+      }
+
+      .gx-table-scroll > div > div:not(:first-child):hover {
+        background-color: #FAFAFA;
+      }
+
+      .gx-modal-panel button:not(:disabled):hover {
+        filter: brightness(0.95);
+      }
+
+      .gx-readonly-field:hover {
+        border-color: #CFCFCF !important;
+        background: #F1F1F1 !important;
+      }
+
+      @media (hover: none) {
+        button:not(:disabled):hover,
+        .gx-sidebar-nav button:not(:disabled):hover,
+        .gx-card-mobile:hover,
+        .gx-dashboard-metrics > div:hover {
+          transform: none;
+          box-shadow: none;
+        }
+      }
+
       .gx-app {
         width: 100%;
       }
@@ -580,8 +1124,37 @@ function ResponsiveStyles() {
         border-radius: 999px;
       }
 
+      .gx-brand-toggle:hover {
+        transform: scale(1.06);
+        filter: brightness(1.08);
+      }
+
+      .gx-brand-toggle:active {
+        transform: scale(0.96);
+      }
+
+      .gx-sidebar {
+        scrollbar-width: thin;
+        scrollbar-color: #3A3A3A transparent;
+      }
+
+      .gx-sidebar::-webkit-scrollbar {
+        width: 5px;
+      }
+
+      .gx-sidebar::-webkit-scrollbar-thumb {
+        background: #3A3A3A;
+        border-radius: 999px;
+      }
+
+      .gx-sidebar-collapsed .gx-sidebar-nav button {
+        min-height: 46px;
+      }
+
+
+
       @media (max-width: 1100px) {
-        .gx-sidebar {
+        .gx-sidebar:not(.gx-sidebar-collapsed) {
           width: 220px !important;
           min-width: 220px !important;
           padding: 16px !important;
@@ -849,76 +1422,393 @@ function ResponsiveStyles() {
   );
 }
 
+const CATEGORIAS_VEHICULO = [
+  { value: "bicicleta", label: "Bicicleta", tipo: "bicicleta" },
+  { value: "motocicleta", label: "Motocicleta", tipo: "moto" },
+  { value: "automovil", label: "Automóvil", tipo: "carro" },
+  { value: "suv_jeepeta", label: "SUV / Jeepeta", tipo: "carro" },
+  { value: "pickup_camioneta", label: "Pickup / Camioneta", tipo: "carro" },
+  { value: "van_minibus", label: "Van / Minibús", tipo: "carro" },
+  { value: "guagua_autobus", label: "Guagua / Autobús", tipo: "carro" },
+  { value: "camion_liviano", label: "Camión liviano", tipo: "carro" },
+  { value: "camion_pesado", label: "Camión pesado / Cat. 3", tipo: "carro" },
+];
+
+function categoriasParaTipo(tipo) {
+  return CATEGORIAS_VEHICULO.filter((c) => c.tipo === tipo);
+}
+
+function labelCategoriaVehiculo(value) {
+  return CATEGORIAS_VEHICULO.find((c) => c.value === value)?.label || value || "Sin categoría";
+}
+
+function categoriaDefaultParaTipo(tipo) {
+  if (tipo === "moto") return "motocicleta";
+  if (tipo === "bicicleta") return "bicicleta";
+  return "automovil";
+}
+
+function opcionesAplicaCategorias() {
+  return [
+    { value: "todos", label: "Todas las categorías" },
+    ...CATEGORIAS_VEHICULO.map((c) => ({ value: c.value, label: c.label })),
+  ];
+}
+
+function labelAplicaCategoria(value) {
+  if (value === "todos") return "Todas las categorías";
+  if (value === "ambos") return "Moto + Automóvil";
+  if (value === "moto") return "Motocicleta";
+  if (value === "carro") return "Vehículo de 4 ruedas";
+  return labelCategoriaVehiculo(value);
+}
+
 const NAV_ITEMS = [
-  { id: "dashboard", label: "Dashboard", icon: Gauge },
-  { id: "facturacion", label: "Facturación", icon: Receipt },
-  { id: "facturas", label: "Facturas", icon: History },
-  { id: "caja", label: "Caja", icon: WalletCards },
-  { id: "inventario", label: "Inventario", icon: CircleDot },
-  { id: "clientes", label: "Clientes", icon: Users },
-  { id: "reportes", label: "Reportes", icon: BarChart3 },
+  { id: "dashboard", label: "Dashboard", icon: Gauge , roles: ["administrador", "cajero"]},
+  { id: "facturacion", label: "Facturación", icon: Receipt , roles: ["administrador", "cajero"]},
+  { id: "facturas", label: "Facturas", icon: History , roles: ["administrador", "cajero"]},
+  { id: "caja", label: "Caja", icon: WalletCards , roles: ["administrador", "cajero"]},
+  { id: "inventario", label: "Inventario", icon: CircleDot , roles: ["administrador", "cajero"]},
+  { id: "servicios", label: "Servicios", icon: Wrench , roles: ["administrador", "cajero"]},
+  { id: "clientes", label: "Clientes", icon: Users , roles: ["administrador", "cajero"]},
+  { id: "usuarios", label: "Usuarios", icon: UserRoundPlus , roles: ["administrador"]},
+  { id: "reportes", label: "Reportes", icon: BarChart3 , roles: ["administrador"]},
 ];
 
 /* ---------------------------------------------------------
    SIDEBAR (compartido entre pantallas)
 --------------------------------------------------------- */
-function Sidebar({ active, setActive }) {
+
+function LoginScreen({ onLogin }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState("");
+
+  async function iniciarSesion(e) {
+    e?.preventDefault();
+
+    if (!email.trim() || !password) {
+      setError("Correo y contraseña son obligatorios.");
+      return;
+    }
+
+    setCargando(true);
+    setError("");
+
+    const { data, error: authError } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
+
+    if (authError || !data?.user) {
+      setError("Correo o contraseña incorrectos.");
+      setCargando(false);
+      return;
+    }
+
+    const { data: perfil, error: perfilError } = await supabase
+      .rpc("mi_perfil");
+
+    const empleado = Array.isArray(perfil) ? perfil[0] : perfil;
+
+    if (perfilError || !empleado) {
+      await supabase.auth.signOut();
+      setError("Este usuario no tiene un perfil de empleado asociado.");
+      setCargando(false);
+      return;
+    }
+
+    if (!empleado.activo) {
+      await supabase.auth.signOut();
+      setError("Este usuario está inactivo. Contacte al administrador.");
+      setCargando(false);
+      return;
+    }
+
+    onLogin({
+      session: data.session,
+      user: data.user,
+      perfil: empleado,
+    });
+
+    setCargando(false);
+  }
+
   return (
     <div
-      className="gx-sidebar"
       style={{
-        width: 260,
-        minWidth: 260,
+        minHeight: "100vh",
+        display: "grid",
+        placeItems: "center",
+        background: "#F3F3F3",
+        padding: 20,
+        fontFamily: "Inter, sans-serif",
+      }}
+    >
+      <form
+        onSubmit={iniciarSesion}
+        style={{
+          width: "100%",
+          maxWidth: 420,
+          background: C.white,
+          borderRadius: 16,
+          boxShadow: "0 18px 50px rgba(0,0,0,.10)",
+          padding: 30,
+          display: "flex",
+          flexDirection: "column",
+          gap: 18,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              background: C.red,
+              display: "grid",
+              placeItems: "center",
+              color: C.white,
+              fontWeight: 900,
+              fontSize: 22,
+            }}
+          >
+            ×
+          </div>
+          <div>
+            <div
+              style={{
+                fontFamily: "Gabarito, sans-serif",
+                fontWeight: 900,
+                fontSize: 22,
+                color: C.ink,
+              }}
+            >
+              GOMAEXPRESS
+            </div>
+            <div
+              style={{
+                fontSize: 10,
+                fontWeight: 800,
+                color: C.red,
+                letterSpacing: 0.6,
+              }}
+            >
+              EXPRESS SERVICE
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div
+            style={{
+              fontFamily: "Gabarito, sans-serif",
+              fontWeight: 800,
+              fontSize: 24,
+              color: C.ink,
+            }}
+          >
+            Iniciar sesión
+          </div>
+          <div style={{ marginTop: 5, fontSize: 12, color: C.sub }}>
+            Ingresa con el usuario asignado por el administrador.
+          </div>
+        </div>
+
+        <div>
+          <label style={labelStyle()}>Correo electrónico *</label>
+          <input
+            className="gx-login-input"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="usuario@gomaexpress.com"
+            style={inputStyle()}
+          />
+        </div>
+
+        <div>
+          <label style={labelStyle()}>Contraseña *</label>
+          <input
+            className="gx-login-input"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
+            style={inputStyle()}
+          />
+        </div>
+
+        {error && (
+          <div
+            style={{
+              padding: 11,
+              borderRadius: 8,
+              background: C.redBg,
+              color: C.red,
+              fontSize: 11,
+              fontWeight: 700,
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={cargando}
+          style={{
+            minHeight: 44,
+            border: "none",
+            borderRadius: 8,
+            background: C.red,
+            color: C.white,
+            cursor: cargando ? "default" : "pointer",
+            fontWeight: 800,
+            fontSize: 12,
+            opacity: cargando ? 0.65 : 1,
+          }}
+        >
+          {cargando ? "INICIANDO..." : "INICIAR SESIÓN"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function LoadingAuthScreen() {
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        display: "grid",
+        placeItems: "center",
+        background: C.bg,
+        fontFamily: "Inter, sans-serif",
+      }}
+    >
+      <div style={{ textAlign: "center" }}>
+        <div style={{ fontWeight: 900, fontSize: 20, color: C.ink }}>
+          GOMAEXPRESS
+        </div>
+        <div style={{ marginTop: 8, fontSize: 11, color: C.sub }}>
+          Verificando sesión...
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Sidebar({ active, setActive, perfil, onLogout, collapsed, setCollapsed }) {
+  return (
+    <div
+      className={`gx-sidebar ${collapsed ? "gx-sidebar-collapsed" : ""}`}
+      style={{
+        width: collapsed ? 82 : 260,
+        minWidth: collapsed ? 82 : 260,
+        height: "100vh",
+        position: "sticky",
+        top: 0,
+        alignSelf: "flex-start",
+        overflowY: "auto",
+        overflowX: "hidden",
         background: C.sidebarBg,
         borderRight: `1px solid ${C.sidebarBorder}`,
         display: "flex",
         flexDirection: "column",
-        padding: 20,
-        gap: 32,
+        padding: collapsed ? "18px 12px" : "18px 14px",
+        gap: 28,
         boxSizing: "border-box",
+        transition: "width 180ms ease, min-width 180ms ease, padding 180ms ease",
+        zIndex: 50,
       }}
     >
-      {/* Brand */}
-      <div className="gx-sidebar-brand" style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <div
-          className="gx-sidebar-brand-logo"
+      {/* Brand — la X roja también controla el menú */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: collapsed ? "center" : "flex-start",
+          width: "100%",
+        }}
+      >
+        <button
+          onClick={() => setCollapsed((v) => !v)}
+          title={collapsed ? "Mostrar menú" : "Ocultar menú"}
+          aria-label={collapsed ? "Mostrar menú" : "Ocultar menú"}
           style={{
             width: 40,
             height: 40,
-            borderRadius: 20,
+            minWidth: 40,
+            borderRadius: 999,
+            border: "none",
+            padding: 0,
             background: C.red,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
+            cursor: "pointer",
             flexShrink: 0,
+            transition: "transform 160ms ease, filter 160ms ease",
           }}
+          className="gx-brand-toggle"
         >
           <X size={20} color={C.white} strokeWidth={2.5} />
-        </div>
-        <div>
-          <div className="gx-sidebar-brand-title" style={{ fontFamily: "Gabarito, sans-serif", fontWeight: 800, fontSize: 18, color: C.white, lineHeight: "22px" }}>
-            GOMAEXPRESS
+        </button>
+
+        {!collapsed && (
+          <div style={{ marginLeft: 12, minWidth: 0 }}>
+            <div
+              style={{
+                fontFamily: "Gabarito, sans-serif",
+                fontWeight: 800,
+                fontSize: 20,
+                color: C.white,
+                lineHeight: 1.05,
+                whiteSpace: "nowrap",
+              }}
+            >
+              GOMAEXPRESS
+            </div>
+            <div
+              style={{
+                marginTop: 3,
+                fontFamily: "Inter, sans-serif",
+                fontWeight: 700,
+                fontSize: 10,
+                color: C.red,
+                textTransform: "uppercase",
+                letterSpacing: 0.45,
+                whiteSpace: "nowrap",
+              }}
+            >
+              EXPRESS SERVICE
+            </div>
           </div>
-          <div className="gx-sidebar-brand-subtitle" style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.red, textTransform: "uppercase", letterSpacing: 0.5 }}>
-            Express Service
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Nav */}
       <nav className="gx-sidebar-nav" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS
+          .filter((item) => !item.roles || item.roles.includes(perfil?.rol))
+          .map((item) => {
           const isActive = active === item.id;
           const Icon = item.icon;
           return (
             <button
               key={item.id}
+              title={collapsed ? item.label : undefined}
               onClick={() => setActive(item.id)}
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 14,
-                padding: "12px 16px",
+                gap: collapsed ? 0 : 14,
+                justifyContent: collapsed ? "center" : "flex-start",
+                padding: collapsed ? "12px 10px" : "12px 16px",
                 borderRadius: 10,
                 background: isActive ? C.navActiveBg : "transparent",
                 border: isActive ? `1px solid ${C.sidebarBorder}` : "1px solid transparent",
@@ -929,43 +1819,113 @@ function Sidebar({ active, setActive }) {
               }}
             >
               <Icon size={20} color={isActive ? C.red : C.navMuted} strokeWidth={2} />
-              <span
-                style={{
-                  flex: 1,
-                  fontFamily: "Inter, sans-serif",
-                  fontWeight: isActive ? 600 : 500,
-                  fontSize: 15,
-                  color: isActive ? C.white : C.navMuted,
-                }}
-              >
-                {item.label}
-              </span>
-              {isActive && <div style={{ width: 4, height: 16, borderRadius: 2, background: C.red }} />}
+              {!collapsed && (
+                <span
+                  style={{
+                    flex: 1,
+                    fontFamily: "Inter, sans-serif",
+                    fontWeight: isActive ? 600 : 500,
+                    fontSize: 15,
+                    color: isActive ? C.white : C.navMuted,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {item.label}
+                </span>
+              )}
+              {!collapsed && isActive && (
+                <div style={{ width: 4, height: 16, borderRadius: 2, background: C.red }} />
+              )}
             </button>
           );
         })}
       </nav>
 
       {/* Footer */}
-      <div className="gx-sidebar-footer" style={{ marginTop: "auto", paddingTop: 20, borderTop: `1px solid ${C.sidebarBorder}`, display: "flex", alignItems: "center", gap: 12 }}>
+      <div
+        className="gx-sidebar-footer"
+        style={{
+          marginTop: "auto",
+          paddingTop: 20,
+          borderTop: `1px solid ${C.sidebarBorder}`,
+          display: "flex",
+          flexDirection: "column",
+          gap: 12,
+        }}
+      >
         <div
           style={{
-            width: 36,
-            height: 36,
-            borderRadius: 18,
-            background: "#3A3A3A",
             display: "flex",
             alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
+            justifyContent: collapsed ? "center" : "flex-start",
+            gap: 12,
+            width: "100%",
           }}
         >
-          <Wrench size={16} color={C.navMuted} />
+          <div
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              background: "#3A3A3A",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+            title={collapsed ? `${perfil?.nombre || "Usuario"} - ${perfil?.rol === "administrador" ? "Administrador" : "Cajero"}` : undefined}
+          >
+            <Wrench size={16} color={C.navMuted} />
+          </div>
+
+          {!collapsed && (
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div
+                style={{
+                  fontFamily: "Inter, sans-serif",
+                  fontWeight: 700,
+                  fontSize: 13,
+                  color: C.white,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {perfil?.nombre || "Usuario"}
+              </div>
+              <div
+                style={{
+                  fontFamily: "Inter, sans-serif",
+                  fontWeight: 500,
+                  fontSize: 11,
+                  color: C.navMuted,
+                }}
+              >
+                {perfil?.rol === "administrador" ? "Administrador" : "Cajero"} • v2
+              </div>
+            </div>
+          )}
         </div>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 600, fontSize: 13, color: C.white }}>Carlos Mendoza</div>
-          <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 400, fontSize: 11, color: C.navMuted }}>Operador de Caja • v2</div>
-        </div>
+
+        <button
+          className="gx-logout-btn"
+          onClick={onLogout}
+          title={collapsed ? "Cerrar sesión" : undefined}
+          style={{
+            width: "100%",
+            padding: collapsed ? "10px 8px" : "10px 12px",
+            background: "#1C1C1C",
+            color: C.white,
+            border: `1px solid ${C.sidebarBorder}`,
+            borderRadius: 8,
+            cursor: "pointer",
+            fontFamily: "Inter, sans-serif",
+            fontWeight: 800,
+            fontSize: 11,
+          }}
+        >
+          {collapsed ? "↪" : "CERRAR SESIÓN"}
+        </button>
       </div>
     </div>
   );
@@ -1232,6 +2192,7 @@ function DashboardScreen({ setActive }) {
               const Icon = a.icon;
               return (
                 <div
+                  className="gx-quick-action"
                   key={a.title}
                   onClick={() => setActive(a.title === "Nueva Factura" ? "facturacion" : a.title === "Nuevo Cliente" ? "clientes" : "inventario")}
                   style={{ ...cardStyle, border: `1px solid ${C.border}`, flex: "1 1 280px", padding: 18, display: "flex", alignItems: "center", gap: 16, cursor: "pointer" }}
@@ -1259,7 +2220,7 @@ function DashboardScreen({ setActive }) {
 --------------------------------------------------------- */
 const ITBIS_RATE = 0.18;
 
-function FacturacionScreen() {
+function FacturacionScreen({ perfil }) {
   const [vehicleType, setVehicleType] = useState("carro");
   const [payMethod, setPayMethod] = useState("efectivo");
   const [estadoFactura, setEstadoFactura] = useState("pagada");
@@ -1274,8 +2235,11 @@ function FacturacionScreen() {
   const [vehiculoId, setVehiculoId] = useState(null);
 
   const [productos, setProductos] = useState([]);
+  const [servicios, setServicios] = useState([]);
+  const [tarifasServicios, setTarifasServicios] = useState([]);
   const [busquedaProducto, setBusquedaProducto] = useState("");
   const [buscadorProductoActivo, setBuscadorProductoActivo] = useState(false);
+  const [filtroCatalogo, setFiltroCatalogo] = useState("todos");
   const [items, setItems] = useState([]); // {producto_id, nombre, cantidad, precio_unitario}
 
   const [guardando, setGuardando] = useState(false);
@@ -1290,6 +2254,7 @@ function FacturacionScreen() {
     cedula_rnc: "",
     telefono: "",
     tipo_vehiculo: "carro",
+    categoria_vehiculo: "automovil",
     marca: "",
     modelo: "",
     placa: "",
@@ -1301,6 +2266,7 @@ function FacturacionScreen() {
       cedula_rnc: "",
       telefono: "",
       tipo_vehiculo: vehicleType,
+      categoria_vehiculo: categoriaDefaultParaTipo(vehicleType),
       marca: "",
       modelo: "",
       placa: "",
@@ -1308,12 +2274,26 @@ function FacturacionScreen() {
   }
 
   async function guardarNuevoCliente() {
-    if (!clienteForm.nombre_completo.trim()) {
-      setMensaje({ tipo: "error", texto: "El nombre completo es obligatorio." });
-      return;
-    }
-    if (!clienteForm.marca.trim() || !clienteForm.modelo.trim()) {
-      setMensaje({ tipo: "error", texto: "Para registrar el vehículo debes indicar marca y modelo." });
+    const errores = [];
+    const nombreError = validateValue(clienteForm.nombre_completo, { required: true, validation: "nombre" });
+    const telefonoError = validateValue(clienteForm.telefono, { required: true, validation: "telefono" });
+    const cedulaError = validateValue(clienteForm.cedula_rnc, { validation: "cedula" });
+    const marcaError = validateValue(clienteForm.marca, { required: true, validation: "nombre" });
+    const modeloError = validateValue(clienteForm.modelo, { required: true });
+    const placaError = validateValue(clienteForm.placa, { validation: "placa" });
+
+    if (nombreError) errores.push("Nombre completo");
+    if (telefonoError) errores.push("Teléfono");
+    if (cedulaError) errores.push("Cédula");
+    if (marcaError) errores.push("Marca");
+    if (modeloError) errores.push("Modelo");
+    if (placaError) errores.push("Placa");
+
+    if (errores.length) {
+      setMensaje({
+        tipo: "error",
+        texto: `Revisa los campos marcados en rojo: ${errores.join(", ")}.`,
+      });
       return;
     }
 
@@ -1341,6 +2321,7 @@ function FacturacionScreen() {
       .insert({
         cliente_id: nuevoCliente.id,
         tipo: clienteForm.tipo_vehiculo,
+        categoria: clienteForm.categoria_vehiculo,
         marca: clienteForm.marca.trim(),
         modelo: clienteForm.modelo.trim(),
         placa: clienteForm.placa.trim() || null,
@@ -1375,6 +2356,30 @@ function FacturacionScreen() {
       setClientes(c || []);
       const { data: p } = await supabase.from("productos").select("*").order("nombre");
       setProductos(p || []);
+
+      const { data: s, error: errorServicios } = await supabase
+        .from("servicios")
+        .select("*")
+        .eq("activo", true)
+        .order("nombre");
+
+      if (errorServicios) {
+        console.error("ERROR SERVICIOS:", errorServicios);
+        setServicios([]);
+      } else {
+        setServicios(s || []);
+      }
+
+      const { data: tarifas, error: errorTarifas } = await supabase
+        .from("servicio_precios")
+        .select("*");
+
+      if (errorTarifas) {
+        console.error("ERROR TARIFAS SERVICIOS:", errorTarifas);
+        setTarifasServicios([]);
+      } else {
+        setTarifasServicios(tarifas || []);
+      }
     }
     cargar();
   }, []);
@@ -1401,27 +2406,102 @@ function FacturacionScreen() {
       (c.cedula_rnc || "").toLowerCase().includes(q)
     );
   });
-  const productosFiltrados = productos.filter((p) => {
-    const q = busquedaProducto.trim().toLowerCase();
-    if (!q) return true;
-
-    return (
-      (p.nombre || "").toLowerCase().includes(q) ||
-      (p.codigo_sku || "").toLowerCase().includes(q) ||
-      (p.marca || "").toLowerCase().includes(q) ||
-      (p.medida_especificacion || "").toLowerCase().includes(q)
-    );
-  });
   const clienteSel = clientes.find((c) => c.id === clienteId);
   const vehiculoSel = vehiculos.find((v) => v.id === vehiculoId);
   const tipoVehiculoActivo = vehiculoSel?.tipo || vehicleType;
 
+  const catalogoProductos = productos.map((p) => ({
+    ...p,
+    catalogo_tipo: "producto",
+    catalogo_codigo: p.codigo_sku || `PRD-${String(p.id).padStart(4, "0")}`,
+    catalogo_nombre: p.nombre,
+    catalogo_precio: Number(p.precio_venta || 0),
+  }));
+
+  const catalogoServicios = servicios.map((s) => {
+    const categoriaVehiculo =
+      vehiculoSel?.categoria ||
+      categoriaDefaultParaTipo(vehiculoSel?.tipo || vehicleType);
+
+    const tarifa = tarifasServicios.find(
+      (t) =>
+        t.servicio_id === s.id &&
+        t.categoria_vehiculo === categoriaVehiculo
+    );
+
+    return {
+      ...s,
+      catalogo_tipo: "servicio",
+      catalogo_codigo: s.codigo,
+      catalogo_nombre: s.nombre,
+      catalogo_precio: Number(tarifa?.precio ?? s.precio ?? 0),
+      tarifa_categoria: tarifa ? categoriaVehiculo : null,
+    };
+  });
+
+  const catalogoFiltrado = [...catalogoProductos, ...catalogoServicios].filter((item) => {
+    const q = busquedaProducto.trim().toLowerCase();
+
+    const coincideFiltro =
+      filtroCatalogo === "todos" ||
+      (filtroCatalogo === "productos" && item.catalogo_tipo === "producto") ||
+      (filtroCatalogo === "servicios" && item.catalogo_tipo === "servicio") ||
+      (filtroCatalogo === "neumaticos" &&
+        (
+          (item.catalogo_tipo === "producto" && item.categoria === "goma") ||
+          (item.catalogo_tipo === "servicio" && item.categoria === "neumaticos")
+        )) ||
+      (filtroCatalogo === "mantenimiento" &&
+        (
+          (item.catalogo_tipo === "servicio" && item.categoria === "mantenimiento") ||
+          (item.catalogo_tipo === "producto" &&
+            [
+              "aceite",
+              "filtro_aceite",
+              "filtro_aire",
+              "filtro_combustible",
+              "filtro_cabina",
+              "refrigerante",
+              "liquido_frenos",
+              "lubricante",
+            ].includes(item.categoria))
+        ));
+
+    if (!coincideFiltro) return false;
+    if (!q) return true;
+
+    const texto = `${item.catalogo_codigo || ""} ${item.catalogo_nombre || ""} ${item.marca || ""} ${item.medida_especificacion || ""} ${item.categoria || ""}`.toLowerCase();
+    return texto.includes(q);
+  });
+
   function productoEsCompatible(p, tipo = tipoVehiculoActivo) {
-    return p?.aplica_a === "ambos" || p?.aplica_a === tipo;
+    const categoriaVehiculo =
+      vehiculoSel?.categoria || categoriaDefaultParaTipo(tipo);
+
+    if (p?.aplica_a === "todos") return true;
+    if (p?.aplica_a === "ambos") return tipo === "moto" || tipo === "carro";
+    if (p?.aplica_a === "moto") return tipo === "moto";
+    if (p?.aplica_a === "carro") return tipo === "carro";
+
+    return p?.aplica_a === categoriaVehiculo;
+  }
+
+  function servicioEsCompatible(s, tipo = tipoVehiculoActivo) {
+    const categoriaVehiculo =
+      vehiculoSel?.categoria || categoriaDefaultParaTipo(tipo);
+
+    if (s?.aplica_a === "todos") return true;
+    if (s?.aplica_a === "moto") return tipo === "moto";
+    if (s?.aplica_a === "carro") return tipo === "carro";
+    if (s?.aplica_a === "bicicleta") return tipo === "bicicleta";
+
+    return s?.aplica_a === categoriaVehiculo;
   }
 
   function etiquetaTipoVehiculo(tipo) {
-    return tipo === "moto" ? "motocicleta" : "vehículo de 4 ruedas";
+    if (tipo === "moto") return "motocicleta";
+    if (tipo === "bicicleta") return "bicicleta";
+    return "vehículo de 4 ruedas";
   }
 
   function agregarProducto(p) {
@@ -1450,35 +2530,114 @@ function FacturacionScreen() {
     }
 
     setItems((prev) => {
-      const existe = prev.find((it) => it.producto_id === p.id);
+      const existe = prev.find(
+        (it) => it.tipo_item === "producto" && it.producto_id === p.id
+      );
+
       if (existe) {
         if (existe.cantidad >= stock) {
           setMensaje({ tipo: "error", texto: `No puedes agregar más de ${stock} unidad(es) de ${p.nombre}.` });
           return prev;
         }
-        return prev.map((it) => (it.producto_id === p.id ? { ...it, cantidad: it.cantidad + 1 } : it));
+
+        return prev.map((it) =>
+          it.item_key === existe.item_key
+            ? { ...it, cantidad: it.cantidad + 1 }
+            : it
+        );
       }
-      return [...prev, {
-        producto_id: p.id,
-        codigo_sku: p.codigo_sku || `PRD-${String(p.id).padStart(4, "0")}`,
-        nombre: p.nombre,
-        cantidad: 1,
-        precio_unitario: Number(p.precio_venta),
-        stock_disponible: stock,
-        aplica_a: p.aplica_a,
-      }];
+
+      return [
+        ...prev,
+        {
+          item_key: `producto-${p.id}`,
+          tipo_item: "producto",
+          producto_id: p.id,
+          servicio_id: null,
+          codigo_sku: p.codigo_sku || `PRD-${String(p.id).padStart(4, "0")}`,
+          nombre: p.nombre,
+          cantidad: 1,
+          precio_unitario: Number(p.precio_venta),
+          stock_disponible: stock,
+          aplica_a: p.aplica_a,
+        },
+      ];
     });
+
     setBusquedaProducto("");
     setBuscadorProductoActivo(false);
+    setMensaje(null);
   }
 
-  function quitarItem(producto_id) {
-    setItems((prev) => prev.filter((it) => it.producto_id !== producto_id));
+  function agregarServicio(s) {
+    if (!vehiculoId || !vehiculoSel) {
+      setMensaje({
+        tipo: "error",
+        texto: "Selecciona primero el vehículo del cliente antes de agregar servicios.",
+      });
+      return;
+    }
+
+    if (!servicioEsCompatible(s, vehiculoSel.tipo)) {
+      setMensaje({
+        tipo: "error",
+        texto: `${s.nombre} no es compatible con ${etiquetaTipoVehiculo(vehiculoSel.tipo)}.`,
+      });
+      return;
+    }
+
+    setItems((prev) => {
+      const existe = prev.find(
+        (it) => it.tipo_item === "servicio" && it.servicio_id === s.id
+      );
+
+      if (existe) {
+        return prev.map((it) =>
+          it.item_key === existe.item_key
+            ? { ...it, cantidad: it.cantidad + 1 }
+            : it
+        );
+      }
+
+      return [
+        ...prev,
+        {
+          item_key: `servicio-${s.id}`,
+          tipo_item: "servicio",
+          producto_id: null,
+          servicio_id: s.id,
+          codigo_sku: s.codigo,
+          nombre: s.nombre,
+          cantidad: 1,
+          precio_unitario: Number(s.catalogo_precio ?? s.precio ?? 0),
+          stock_disponible: null,
+          aplica_a: s.aplica_a,
+        },
+      ];
+    });
+
+    setBusquedaProducto("");
+    setBuscadorProductoActivo(false);
+    setMensaje(null);
+  }
+
+  function quitarItem(item_key) {
+    setItems((prev) => prev.filter((it) => it.item_key !== item_key));
   }
 
   // Los precios registrados ya incluyen ITBIS.
   // Ej.: si el precio de venta es RD$ 50.00, el cliente paga RD$ 50.00, no RD$ 59.00.
-  const total = items.reduce((sum, it) => sum + it.cantidad * it.precio_unitario, 0);
+  const totalProductos = items
+    .filter((it) => it.tipo_item === "producto")
+    .reduce((sum, it) => sum + it.cantidad * it.precio_unitario, 0);
+
+  const totalServicios = items
+    .filter((it) => it.tipo_item === "servicio")
+    .reduce((sum, it) => sum + it.cantidad * it.precio_unitario, 0);
+
+  // Total factura = productos de inventario + servicios realizados.
+  // Los precios ya incluyen ITBIS.
+  const total = totalProductos + totalServicios;
   const subtotal = total / (1 + ITBIS_RATE);
   const itbis = total - subtotal;
 
@@ -1493,9 +2652,11 @@ function FacturacionScreen() {
       return;
     }
 
-    const itemsIncompatibles = items.filter(
-      (it) => it.aplica_a && it.aplica_a !== "ambos" && it.aplica_a !== vehiculoSel?.tipo
-    );
+    const itemsIncompatibles = items.filter((it) => {
+      if (!it.aplica_a) return false;
+      if (it.aplica_a === "todos" || it.aplica_a === "ambos") return false;
+      return it.aplica_a !== vehiculoSel?.tipo;
+    });
 
     if (itemsIncompatibles.length > 0) {
       setMensaje({
@@ -1554,15 +2715,16 @@ function FacturacionScreen() {
       vehiculos: vehiculoSel ? { ...vehiculoSel } : null,
       factura_items: items.map((it) => ({
         producto_id: it.producto_id,
+        servicio_id: it.servicio_id,
         codigo_sku: it.codigo_sku,
         descripcion_servicio: it.nombre,
         cantidad: it.cantidad,
         precio_unitario: it.precio_unitario,
         subtotal_item: it.cantidad * it.precio_unitario,
-        productos: {
-          nombre: it.nombre,
-          codigo_sku: it.codigo_sku,
-        },
+        productos:
+          it.tipo_item === "producto"
+            ? { nombre: it.nombre, codigo_sku: it.codigo_sku }
+            : null,
       })),
       es_preview: true,
     });
@@ -1578,30 +2740,51 @@ function FacturacionScreen() {
       return;
     }
 
-    // Validar stock una segunda vez antes de guardar, por si cambió desde que se cargó.
-    const ids = items.map((it) => it.producto_id);
-    const { data: productosActuales, error: errStock } = await supabase
-      .from("productos")
-      .select("id, nombre, stock_actual, precio_venta")
-      .in("id", ids);
+    // Solo los productos físicos afectan inventario.
+    const itemsProducto = items.filter(
+      (it) => it.tipo_item === "producto" && it.producto_id
+    );
 
-    if (errStock) {
-      setMensaje({ tipo: "error", texto: "No se pudo verificar el inventario: " + errStock.message });
-      return;
-    }
+    let productosActuales = [];
 
-    for (const item of items) {
-      const productoActual = productosActuales?.find((p) => p.id === item.producto_id);
-      if (!productoActual) {
-        setMensaje({ tipo: "error", texto: `El producto ${item.nombre} ya no existe en inventario.` });
-        return;
-      }
-      if (Number(productoActual.stock_actual) < Number(item.cantidad)) {
+    if (itemsProducto.length > 0) {
+      const ids = itemsProducto.map((it) => it.producto_id);
+
+      const { data, error: errStock } = await supabase
+        .from("productos")
+        .select("id, nombre, stock_actual, precio_venta")
+        .in("id", ids);
+
+      if (errStock) {
         setMensaje({
           tipo: "error",
-          texto: `Stock insuficiente para ${productoActual.nombre}. Disponible: ${productoActual.stock_actual}.`,
+          texto: "No se pudo verificar el inventario: " + errStock.message,
         });
         return;
+      }
+
+      productosActuales = data || [];
+
+      for (const item of itemsProducto) {
+        const productoActual = productosActuales.find(
+          (p) => p.id === item.producto_id
+        );
+
+        if (!productoActual) {
+          setMensaje({
+            tipo: "error",
+            texto: `El producto ${item.nombre} ya no existe en inventario.`,
+          });
+          return;
+        }
+
+        if (Number(productoActual.stock_actual) < Number(item.cantidad)) {
+          setMensaje({
+            tipo: "error",
+            texto: `Stock insuficiente para ${productoActual.nombre}. Disponible: ${productoActual.stock_actual}.`,
+          });
+          return;
+        }
       }
     }
 
@@ -1616,6 +2799,7 @@ function FacturacionScreen() {
         numero_factura,
         cliente_id: clienteId,
         vehiculo_id: vehiculoId,
+        empleado_id: perfil?.id || null,
         subtotal,
         impuesto: itbis,
         total,
@@ -1670,6 +2854,7 @@ function FacturacionScreen() {
     const itemsPayload = items.map((it) => ({
       factura_id: factura.id,
       producto_id: it.producto_id,
+      servicio_id: it.servicio_id,
       descripcion_servicio: it.nombre,
       cantidad: it.cantidad,
       precio_unitario: it.precio_unitario,
@@ -1688,7 +2873,7 @@ function FacturacionScreen() {
     // Descontar inventario y registrar la salida.
     let errorInventario = null;
 
-    for (const item of items) {
+    for (const item of itemsProducto) {
       const productoActual = productosActuales.find((p) => p.id === item.producto_id);
       const nuevoStock = Number(productoActual.stock_actual) - Number(item.cantidad);
 
@@ -1730,15 +2915,16 @@ function FacturacionScreen() {
       vehiculos: vehiculoSel ? { ...vehiculoSel } : null,
       factura_items: items.map((it) => ({
         producto_id: it.producto_id,
+        servicio_id: it.servicio_id,
         codigo_sku: it.codigo_sku,
         descripcion_servicio: it.nombre,
         cantidad: it.cantidad,
         precio_unitario: it.precio_unitario,
         subtotal_item: it.cantidad * it.precio_unitario,
-        productos: {
-          nombre: it.nombre,
-          codigo_sku: it.codigo_sku,
-        },
+        productos:
+          it.tipo_item === "producto"
+            ? { nombre: it.nombre, codigo_sku: it.codigo_sku }
+            : null,
       })),
     };
 
@@ -1850,9 +3036,9 @@ function FacturacionScreen() {
         <div>
           <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 14, color: C.ink, marginBottom: 10 }}>Datos del cliente</div>
           <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
-            <FormField label="Nombre completo" required value={clienteForm.nombre_completo} onChange={(v) => setClienteForm((f) => ({ ...f, nombre_completo: v }))} placeholder="Ej. Juan Pérez" />
-            <FormField label="Cédula / RNC" value={clienteForm.cedula_rnc} onChange={(v) => setClienteForm((f) => ({ ...f, cedula_rnc: v }))} placeholder="001-0000000-0" />
-            <FormField label="Teléfono" value={clienteForm.telefono} onChange={(v) => setClienteForm((f) => ({ ...f, telefono: v }))} placeholder="809-000-0000" />
+            <FormField label="Nombre completo" required validation="nombre" value={clienteForm.nombre_completo} onChange={(v) => setClienteForm((f) => ({ ...f, nombre_completo: v }))} placeholder="Ej. Juan Pérez" />
+            <FormField label="Cédula" validation="cedula" value={clienteForm.cedula_rnc} placeholder="001-1234567-8" onChange={(v) => setClienteForm((f) => ({ ...f, cedula_rnc: v }))} placeholder="001-0000000-0" />
+            <FormField label="Teléfono" required validation="telefono" value={clienteForm.telefono} placeholder="(809) 555-1234" onChange={(v) => setClienteForm((f) => ({ ...f, telefono: v }))} placeholder="809-000-0000" />
           </div>
         </div>
 
@@ -1861,14 +3047,42 @@ function FacturacionScreen() {
           <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
             <div>
               <label style={labelStyle()}>Tipo de vehículo *</label>
-              <select value={clienteForm.tipo_vehiculo} onChange={(e) => setClienteForm((f) => ({ ...f, tipo_vehiculo: e.target.value }))} style={inputStyle()}>
-                <option value="carro">Carro</option>
+              <select
+                value={clienteForm.tipo_vehiculo}
+                required
+                data-required="true"
+                onChange={(e) => {
+                  const tipo = e.target.value;
+                  setClienteForm((f) => ({
+                    ...f,
+                    tipo_vehiculo: tipo,
+                    categoria_vehiculo: categoriaDefaultParaTipo(tipo),
+                  }));
+                }}
+                style={inputStyle()}
+              >
+                <option value="carro">Vehículo de 4 ruedas</option>
                 <option value="moto">Motocicleta</option>
+                <option value="bicicleta">Bicicleta</option>
               </select>
             </div>
-            <FormField label="Marca" required value={clienteForm.marca} onChange={(v) => setClienteForm((f) => ({ ...f, marca: v }))} placeholder="Toyota, Honda..." />
+            <div>
+              <label style={labelStyle()}>Categoría del vehículo *</label>
+              <select
+                value={clienteForm.categoria_vehiculo}
+                required
+                data-required="true"
+                onChange={(e) => setClienteForm((f) => ({ ...f, categoria_vehiculo: e.target.value }))}
+                style={inputStyle()}
+              >
+                {categoriasParaTipo(clienteForm.tipo_vehiculo).map((c) => (
+                  <option key={c.value} value={c.value}>{c.label}</option>
+                ))}
+              </select>
+            </div>
+            <FormField label="Marca" required validation="nombre" value={clienteForm.marca} onChange={(v) => setClienteForm((f) => ({ ...f, marca: v }))} placeholder="Toyota, Honda..." />
             <FormField label="Modelo" required value={clienteForm.modelo} onChange={(v) => setClienteForm((f) => ({ ...f, modelo: v }))} placeholder="Corolla, Civic..." />
-            <FormField label="Placa" value={clienteForm.placa} onChange={(v) => setClienteForm((f) => ({ ...f, placa: v }))} placeholder="A000000" />
+            <FormField label="Placa" validation="placa" value={clienteForm.placa} onChange={(v) => setClienteForm((f) => ({ ...f, placa: v }))} placeholder="A000000" />
           </div>
         </div>
 
@@ -1903,31 +3117,33 @@ function FacturacionScreen() {
           {/* Selector tipo de vehículo */}
           <div className="gx-card-mobile" style={{ ...cardStyle, padding: 20 }}>
             <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 15, color: C.ink, marginBottom: 12 }}>Tipo de Vehículo</div>
-            <div className="gx-mobile-button-row" style={{ display: "flex", gap: 10 }}>
-              <button
-                onClick={() => setVehicleType("moto")}
-                style={{
-                  flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "14px 8px",
-                  borderRadius: 10, cursor: "pointer",
-                  background: vehicleType === "moto" ? C.red : C.bg,
-                  border: vehicleType === "moto" ? `1px solid ${C.red}` : `1px solid ${C.border}`,
-                }}
-              >
-                <Bike size={22} color={vehicleType === "moto" ? C.white : C.sub} />
-                <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: vehicleType === "moto" ? C.white : C.ink }}>Motocicleta</span>
-              </button>
-              <button
-                onClick={() => setVehicleType("carro")}
-                style={{
-                  flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "14px 8px",
-                  borderRadius: 10, cursor: "pointer",
-                  background: vehicleType === "carro" ? C.red : C.bg,
-                  border: vehicleType === "carro" ? `1px solid ${C.red}` : `1px solid ${C.border}`,
-                }}
-              >
-                <Car size={22} color={vehicleType === "carro" ? C.white : C.sub} />
-                <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: vehicleType === "carro" ? C.white : C.ink }}>Vehículo (4 ruedas)</span>
-              </button>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+              {[
+                ["moto", "Motocicleta", Bike],
+                ["carro", "Vehículo (4 ruedas)", Car],
+                ["bicicleta", "Bicicleta", Bike],
+              ].map(([tipo, label, Icon]) => (
+                <button
+                  key={tipo}
+                  onClick={() => setVehicleType(tipo)}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "14px 8px",
+                    borderRadius: 10,
+                    cursor: "pointer",
+                    background: vehicleType === tipo ? C.red : C.bg,
+                    border: vehicleType === tipo ? `1px solid ${C.red}` : `1px solid ${C.border}`,
+                  }}
+                >
+                  <Icon size={22} color={vehicleType === tipo ? C.white : C.sub} />
+                  <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 10, color: vehicleType === tipo ? C.white : C.ink, textAlign: "center" }}>
+                    {label}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
 
@@ -2030,7 +3246,7 @@ function FacturacionScreen() {
                           color: vehiculoId === v.id ? C.white : C.ink,
                         }}
                       >
-                        {v.marca} {v.modelo} {v.placa ? `(${v.placa})` : ""}
+                        {v.marca} {v.modelo} {v.placa ? `(${v.placa})` : ""} • {labelCategoriaVehiculo(v.categoria || categoriaDefaultParaTipo(v.tipo))}
                       </button>
                     ))}
                   </div>
@@ -2097,107 +3313,146 @@ function FacturacionScreen() {
             </span>
           </div>
 
-          <div style={{ position: "relative" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, padding: 12, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8 }}>
-                <Search size={18} color={C.sub} />
-                <input
-                  type="text"
-                  value={busquedaProducto}
-                  onFocus={() => setBuscadorProductoActivo(true)}
-                  onBlur={() => setTimeout(() => setBuscadorProductoActivo(false), 180)}
-                  onChange={(e) => {
-                    setBusquedaProducto(e.target.value);
-                    setBuscadorProductoActivo(true);
-                  }}
-                  placeholder="Escriba código, SKU, nombre, marca o medida..."
-                  style={{ flex: 1, border: "none", background: "transparent", outline: "none", fontFamily: "Inter, sans-serif", fontSize: 13, color: C.ink }}
-                />
-              </div>
+          <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+            {[
+              ["todos", "Todos"],
+              ["neumaticos", "Neumáticos"],
+              ["mantenimiento", "Mantenimiento"],
+              ["productos", "Productos"],
+              ["servicios", "Servicios"],
+            ].map(([value, label]) => (
               <button
-                type="button"
-                onClick={() => {
-                  setBusquedaProducto((q) => q.trim());
-                  setBuscadorProductoActivo(true);
-                }}
+                key={value}
+                onClick={() => setFiltroCatalogo(value)}
                 style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "11px 16px",
-                  background: C.red,
-                  border: "none",
-                  borderRadius: 8,
+                  padding: "7px 10px",
+                  borderRadius: 18,
                   cursor: "pointer",
+                  border: filtroCatalogo === value ? `1px solid ${C.red}` : `1px solid ${C.border}`,
+                  background: filtroCatalogo === value ? C.red : C.bg,
+                  color: filtroCatalogo === value ? C.white : C.ink,
                   fontFamily: "Inter, sans-serif",
                   fontWeight: 700,
-                  fontSize: 11,
-                  color: C.white,
+                  fontSize: 10,
                 }}
               >
-                <Search size={14} />
-                BUSCAR
+                {label}
               </button>
+            ))}
+          </div>
+
+          <div style={{ position: "relative" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: 12, background: C.bg, borderRadius: 8 }}>
+              <Search size={18} color={C.sub} />
+              <input
+                type="text"
+                value={busquedaProducto}
+                onFocus={() => setBuscadorProductoActivo(true)}
+                onBlur={() => setTimeout(() => setBuscadorProductoActivo(false), 180)}
+                onChange={(e) => {
+                  setBusquedaProducto(e.target.value);
+                  setBuscadorProductoActivo(true);
+                }}
+                placeholder="Buscar producto o servicio..."
+                style={{ flex: 1, border: "none", background: "transparent", outline: "none", fontFamily: "Inter, sans-serif", fontSize: 13, color: C.ink }}
+              />
             </div>
+
             {buscadorProductoActivo && (
-              <div style={{ position: "absolute", zIndex: 10, top: "100%", left: 0, right: 0, marginTop: 4, background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, maxHeight: 300, overflowY: "auto", boxShadow: "0px 8px 22px rgba(0,0,0,0.12)" }}>
-                {productosFiltrados.length === 0 && (
-                  <div style={{ padding: 10, fontFamily: "Inter, sans-serif", fontSize: 12, color: C.sub }}>Sin resultados en inventario.</div>
-                )}
-                {productosFiltrados.map((p) => {
-                  const compatible = vehiculoSel ? productoEsCompatible(p, vehiculoSel.tipo) : false;
+              <div
+                style={{
+                  position: "absolute",
+                  zIndex: 20,
+                  top: "100%",
+                  left: 0,
+                  right: 0,
+                  marginTop: 4,
+                  background: C.white,
+                  border: `1px solid ${C.border}`,
+                  borderRadius: 8,
+                  maxHeight: 320,
+                  overflowY: "auto",
+                  boxShadow: "0 8px 22px rgba(0,0,0,0.12)",
+                }}
+              >
+                {catalogoFiltrado.length === 0 ? (
+                  <div style={{ padding: 12, fontFamily: "Inter, sans-serif", fontSize: 11, color: C.sub }}>
+                    No hay productos o servicios que coincidan.
+                  </div>
+                ) : (
+                  catalogoFiltrado.map((item) => {
+                    const esProducto = item.catalogo_tipo === "producto";
+                    const compatible = vehiculoSel
+                      ? esProducto
+                        ? productoEsCompatible(item, vehiculoSel.tipo)
+                        : servicioEsCompatible(item, vehiculoSel.tipo)
+                      : false;
 
-                  return (
-                    <div
-                      key={p.id}
-                      onClick={() => agregarProducto(p)}
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        gap: 12,
-                        padding: 10,
-                        cursor: "pointer",
-                        borderBottom: `1px solid ${C.border}`,
-                        background: vehiculoSel && !compatible ? C.redBg : C.white,
-                        opacity: vehiculoSel && !compatible ? 0.72 : 1,
-                      }}
-                    >
-                      <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-                        <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.ink }}>
-                          {p.nombre}
-                        </span>
-                        <span style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.sub }}>
-                          Código: {p.codigo_sku || `PRD-${String(p.id).padStart(4, "0")}`}
-                          {" • "}Stock: {p.stock_actual ?? 0}
-                          {p.medida_especificacion ? ` • ${p.medida_especificacion}` : ""}
-                          {" • "}Aplica: {p.aplica_a === "moto" ? "Moto" : p.aplica_a === "carro" ? "Carro" : "Ambos"}
-                        </span>
+                    return (
+                      <div
+                        key={`${item.catalogo_tipo}-${item.id}`}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() =>
+                          esProducto
+                            ? agregarProducto(item)
+                            : agregarServicio(item)
+                        }
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          gap: 12,
+                          padding: 11,
+                          cursor: "pointer",
+                          borderBottom: `1px solid ${C.border}`,
+                          background:
+                            vehiculoSel && !compatible ? C.redBg : C.white,
+                          opacity:
+                            vehiculoSel && !compatible ? 0.7 : 1,
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                            <span
+                              style={{
+                                padding: "2px 6px",
+                                borderRadius: 4,
+                                background: esProducto ? C.orangeBg : C.greenBg,
+                                color: esProducto ? C.orange : C.green,
+                                fontFamily: "Inter, sans-serif",
+                                fontWeight: 800,
+                                fontSize: 8,
+                              }}
+                            >
+                              {esProducto ? "PRODUCTO" : "SERVICIO"}
+                            </span>
+                            <strong style={{ fontFamily: "Inter, sans-serif", fontSize: 12, color: C.ink }}>
+                              {item.catalogo_nombre}
+                            </strong>
+                          </div>
 
-                        {!vehiculoSel && (
-                          <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 9, color: C.orange }}>
-                            Selecciona un vehículo para validar compatibilidad.
-                          </span>
-                        )}
+                          <div style={{ fontFamily: "Inter, sans-serif", fontSize: 9, color: C.sub, marginTop: 4 }}>
+                            {item.catalogo_codigo}
+                            {esProducto
+                              ? ` • Stock: ${item.stock_actual ?? 0}`
+                              : ` • ${(item.categoria || "").replaceAll("_", " ")}`}
+                            {" • "}
+                            {labelAplicaCategoria(item.aplica_a)}
+                          </div>
 
-                        {vehiculoSel && !compatible && (
-                          <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 9, color: C.red }}>
-                            NO COMPATIBLE con el vehículo seleccionado.
-                          </span>
-                        )}
+                          {vehiculoSel && !compatible && (
+                            <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 9, color: C.red, marginTop: 4 }}>
+                              NO COMPATIBLE con el vehículo seleccionado.
+                            </div>
+                          )}
+                        </div>
 
-                        {vehiculoSel && compatible && (
-                          <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 9, color: C.green }}>
-                            Compatible
-                          </span>
-                        )}
+                        <strong style={{ fontFamily: "Inter, sans-serif", fontSize: 12, color: C.red, whiteSpace: "nowrap" }}>
+                          {formatMoney(item.catalogo_precio)}
+                        </strong>
                       </div>
-
-                      <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.red, whiteSpace: "nowrap" }}>
-                        {formatMoney(p.precio_venta)}
-                      </span>
-                    </div>
-                  );
-                })}
+                    );
+                  })
+                )}
               </div>
             )}
           </div>
@@ -2216,9 +3471,9 @@ function FacturacionScreen() {
               <div style={{ padding: 20, fontFamily: "Inter, sans-serif", fontSize: 13, color: C.sub }}>Busca arriba y agrega productos o servicios a la factura.</div>
             )}
             {items.map((it) => (
-              <div key={it.producto_id} style={{ display: "flex", alignItems: "center", padding: 12, borderBottom: `1px solid ${C.border}`, gap: 8 }}>
+              <div key={it.item_key} style={{ display: "flex", alignItems: "center", padding: 12, borderBottom: `1px solid ${C.border}`, gap: 8 }}>
                 <span style={{ flex: "0 0 100px", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 10, color: C.sub }}>
-                  {it.codigo_sku || `PRD-${String(it.producto_id).padStart(4, "0")}`}
+                  {it.codigo_sku || (it.tipo_item === "servicio" ? `SRV-${it.servicio_id}` : `PRD-${String(it.producto_id).padStart(4, "0")}`)}
                 </span>
                 <span style={{ flex: 1, fontFamily: "Inter, sans-serif", fontWeight: 600, fontSize: 13, color: C.ink }}>{it.nombre}</span>
                 <input
@@ -2227,7 +3482,25 @@ function FacturacionScreen() {
                   value={it.cantidad}
                   onChange={(e) => {
                     const v = Math.max(1, parseInt(e.target.value || "1", 10));
-                    setItems((prev) => prev.map((x) => (x.producto_id === it.producto_id ? { ...x, cantidad: v } : x)));
+                    setItems((prev) =>
+                      prev.map((x) => {
+                        if (x.item_key !== it.item_key) return x;
+
+                        if (
+                          x.tipo_item === "producto" &&
+                          x.stock_disponible != null &&
+                          v > x.stock_disponible
+                        ) {
+                          setMensaje({
+                            tipo: "error",
+                            texto: `Stock máximo disponible para ${x.nombre}: ${x.stock_disponible}.`,
+                          });
+                          return { ...x, cantidad: x.stock_disponible };
+                        }
+
+                        return { ...x, cantidad: v };
+                      })
+                    );
                   }}
                   style={{
                     flex: "0 0 64px",
@@ -2249,7 +3522,7 @@ function FacturacionScreen() {
                 />
                 <span style={{ flex: "0 0 90px", textAlign: "right", fontFamily: "Inter, sans-serif", fontSize: 13, color: C.ink }}>RD$ {it.precio_unitario.toLocaleString()}</span>
                 <span style={{ flex: "0 0 90px", textAlign: "right", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 13, color: C.ink }}>RD$ {(it.cantidad * it.precio_unitario).toLocaleString()}</span>
-                <button onClick={() => quitarItem(it.producto_id)} style={{ flex: "0 0 24px", background: "none", border: "none", cursor: "pointer" }}>
+                <button onClick={() => quitarItem(it.item_key)} style={{ flex: "0 0 24px", background: "none", border: "none", cursor: "pointer" }}>
                   <X size={14} color={C.sub} />
                 </button>
               </div>
@@ -2384,6 +3657,14 @@ function FacturacionScreen() {
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 220 }}>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span style={{ fontFamily: "Inter, sans-serif", fontSize: 12, color: C.sub }}>Productos:</span>
+                <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.ink }}>{formatMoney(totalProductos)}</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span style={{ fontFamily: "Inter, sans-serif", fontSize: 12, color: C.sub }}>Servicios:</span>
+                <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.ink }}>{formatMoney(totalServicios)}</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <span style={{ fontFamily: "Inter, sans-serif", fontSize: 13, color: C.sub }}>Subtotal sin ITBIS:</span>
                 <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 600, fontSize: 13, color: C.ink }}>{formatMoney(subtotal)}</span>
               </div>
@@ -2430,7 +3711,8 @@ function FacturacionScreen() {
 /* ---------------------------------------------------------
    PANTALLA: FACTURAS GENERADAS
 --------------------------------------------------------- */
-function FacturasScreen() {
+function FacturasScreen({ perfil }) {
+  const esAdmin = perfil?.rol === "administrador";
   const [facturas, setFacturas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -2650,6 +3932,13 @@ function FacturasScreen() {
   }
 
   async function confirmarAnulacionFactura() {
+    if (!esAdmin) {
+      setMensajeFacturas({
+        tipo: "error",
+        texto: "Solo un administrador puede anular facturas.",
+      });
+      return;
+    }
     if (!facturaPorAnular) return;
 
     setProcesandoAnulacion(true);
@@ -3225,7 +4514,7 @@ function FacturasScreen() {
                       <button onClick={() => compartirComprobante(f)} title="Compartir" style={{ border: "none", background: C.greenBg, borderRadius: 6, padding: 7, cursor: "pointer" }}>
                         <Share2 size={14} color={C.green} />
                       </button>
-                      {f.estado !== "anulada" && (
+                      {esAdmin && f.estado !== "anulada" && (
                         <button
                           onClick={() => {
                             setFacturaPorAnular(f);
@@ -3264,7 +4553,8 @@ const STATUS_STYLE = {
   "Agotado": { bg: C.redBg, color: C.red },
 };
 
-function InventarioScreen() {
+function InventarioScreen({ perfil }) {
+  const esAdmin = perfil?.rol === "administrador";
   const [filter, setFilter] = useState("Todos");
   const [moveType, setMoveType] = useState("entrada");
   const [productos, setProductos] = useState([]);
@@ -3290,7 +4580,7 @@ function InventarioScreen() {
     categoria: "goma",
     marca: "",
     medida_especificacion: "",
-    aplica_a: "carro",
+    aplica_a: "todos",
     precio_venta: "",
     stock_minimo: "1",
   });
@@ -3301,7 +4591,7 @@ function InventarioScreen() {
     categoria: "goma",
     marca: "",
     medida_especificacion: "",
-    aplica_a: "carro",
+    aplica_a: "todos",
     precio_venta: "",
     stock_actual: "0",
     stock_minimo: "1",
@@ -3314,7 +4604,7 @@ function InventarioScreen() {
       categoria: "goma",
       marca: "",
       medida_especificacion: "",
-      aplica_a: "carro",
+      aplica_a: "todos",
       precio_venta: "",
       stock_actual: "0",
       stock_minimo: "1",
@@ -3322,6 +4612,7 @@ function InventarioScreen() {
   }
 
   async function guardarNuevoProducto() {
+    if (!esAdmin) return;
     if (!productoForm.nombre.trim() || !productoForm.categoria || !productoForm.precio_venta) {
       alert("Nombre, categoría y precio de venta son obligatorios.");
       return;
@@ -3342,7 +4633,6 @@ function InventarioScreen() {
       .from("productos")
       .insert({
         nombre: productoForm.nombre.trim(),
-        codigo_sku: productoForm.codigo_sku.trim() || null,
         categoria: productoForm.categoria,
         marca: productoForm.marca.trim() || null,
         medida_especificacion: productoForm.medida_especificacion.trim() || null,
@@ -3376,7 +4666,7 @@ function InventarioScreen() {
       categoria: producto.categoria || "goma",
       marca: producto.marca || "",
       medida_especificacion: producto.medida_especificacion || "",
-      aplica_a: producto.aplica_a || "carro",
+      aplica_a: producto.aplica_a || "todos",
       precio_venta: String(producto.precio_venta ?? ""),
       stock_minimo: String(producto.stock_minimo ?? 0),
     });
@@ -3385,6 +4675,7 @@ function InventarioScreen() {
   }
 
   async function guardarEdicionProducto() {
+    if (!esAdmin) return;
     if (!productoEditForm.id) return;
 
     if (!productoEditForm.nombre.trim() || !productoEditForm.categoria || !productoEditForm.precio_venta) {
@@ -3413,7 +4704,6 @@ function InventarioScreen() {
       .from("productos")
       .update({
         nombre: productoEditForm.nombre.trim(),
-        codigo_sku: productoEditForm.codigo_sku.trim() || null,
         categoria: productoEditForm.categoria,
         marca: productoEditForm.marca.trim() || null,
         medida_especificacion: productoEditForm.medida_especificacion.trim() || null,
@@ -3474,6 +4764,7 @@ function InventarioScreen() {
   }, []);
 
   async function registrarAjuste() {
+    if (!esAdmin) return;
     if (!selectedProductId || !cantidad) {
       alert("Selecciona un producto y una cantidad primero.");
       return;
@@ -3544,7 +4835,8 @@ function InventarioScreen() {
       }}
       width={760}
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      {esAdmin && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
           <FormField
             label="Nombre del producto"
@@ -3553,11 +4845,12 @@ function InventarioScreen() {
             onChange={(v) => setProductoEditForm((f) => ({ ...f, nombre: v }))}
           />
 
-          <FormField
-            label="Código / SKU"
-            value={productoEditForm.codigo_sku}
-            onChange={(v) => setProductoEditForm((f) => ({ ...f, codigo_sku: v.toUpperCase() }))}
-          />
+          <div>
+            <label style={labelStyle()}>Código / SKU</label>
+            <div style={{ ...inputStyle(), display: "flex", alignItems: "center", color: C.sub, fontWeight: 700 }}>
+              {productoEditForm.codigo_sku || "Se genera automáticamente"}
+            </div>
+          </div>
 
           <div>
             <label style={labelStyle()}>Categoría *</label>
@@ -3566,12 +4859,18 @@ function InventarioScreen() {
               onChange={(e) => setProductoEditForm((f) => ({ ...f, categoria: e.target.value }))}
               style={inputStyle()}
             >
-              <option value="goma">Goma</option>
-              <option value="camara">Cámara</option>
-              <option value="valvula">Válvula</option>
-              <option value="parche">Parche</option>
-              <option value="aro">Aro</option>
+              <option value="goma">Goma / Neumático</option>
+              <option value="aceite">Aceite</option>
+              <option value="filtro_aceite">Filtro de aceite</option>
+              <option value="filtro_aire">Filtro de aire</option>
+              <option value="filtro_combustible">Filtro de combustible</option>
+              <option value="filtro_cabina">Filtro de cabina</option>
+              <option value="refrigerante">Refrigerante</option>
+              <option value="liquido_frenos">Líquido de frenos</option>
               <option value="liquido_sellante">Líquido sellante</option>
+              <option value="lubricante">Lubricante / Grasa</option>
+              <option value="limpieza">Producto de limpieza</option>
+              <option value="accesorio">Accesorio</option>
               <option value="herramienta">Herramienta</option>
               <option value="otro">Otro</option>
             </select>
@@ -3596,9 +4895,9 @@ function InventarioScreen() {
               onChange={(e) => setProductoEditForm((f) => ({ ...f, aplica_a: e.target.value }))}
               style={inputStyle()}
             >
-              <option value="carro">Vehículo de 4 ruedas</option>
-              <option value="moto">Motocicleta</option>
-              <option value="ambos">Ambos</option>
+              {opcionesAplicaCategorias().map((op) => (
+                <option key={op.value} value={op.value}>{op.label}</option>
+              ))}
             </select>
           </div>
 
@@ -3640,6 +4939,7 @@ function InventarioScreen() {
           </button>
         </div>
       </div>
+      )}
     </Modal>
   ) : null;
 
@@ -3653,21 +4953,43 @@ function InventarioScreen() {
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
           <FormField label="Nombre del producto" required value={productoForm.nombre} onChange={(v) => setProductoForm((f) => ({ ...f, nombre: v }))} placeholder="Ej. Goodyear Assurance 195/65R15" />
-          <FormField label="Código / SKU" value={productoForm.codigo_sku} onChange={(v) => setProductoForm((f) => ({ ...f, codigo_sku: v.toUpperCase() }))} placeholder="Ej. NEU-19565" />
+          <div>
+            <label style={labelStyle()}>Código / SKU</label>
+            <div
+              className="gx-readonly-field"
+              style={{
+                ...inputStyle(),
+                display: "flex",
+                alignItems: "center",
+                color: C.sub,
+                fontWeight: 700,
+              }}
+            >
+              Se genera automáticamente al guardar
+            </div>
+          </div>
 
           <div>
             <label style={labelStyle()}>Categoría *</label>
             <select
               value={productoForm.categoria}
+              required
+              data-required="true"
               onChange={(e) => setProductoForm((f) => ({ ...f, categoria: e.target.value }))}
               style={inputStyle()}
             >
-              <option value="goma">Goma</option>
-              <option value="camara">Cámara</option>
-              <option value="valvula">Válvula</option>
-              <option value="parche">Parche</option>
-              <option value="aro">Aro</option>
+              <option value="goma">Goma / Neumático</option>
+              <option value="aceite">Aceite</option>
+              <option value="filtro_aceite">Filtro de aceite</option>
+              <option value="filtro_aire">Filtro de aire</option>
+              <option value="filtro_combustible">Filtro de combustible</option>
+              <option value="filtro_cabina">Filtro de cabina</option>
+              <option value="refrigerante">Refrigerante</option>
+              <option value="liquido_frenos">Líquido de frenos</option>
               <option value="liquido_sellante">Líquido sellante</option>
+              <option value="lubricante">Lubricante / Grasa</option>
+              <option value="limpieza">Producto de limpieza</option>
+              <option value="accesorio">Accesorio</option>
               <option value="herramienta">Herramienta</option>
               <option value="otro">Otro</option>
             </select>
@@ -3677,10 +4999,18 @@ function InventarioScreen() {
           <FormField label="Medida / especificación" value={productoForm.medida_especificacion} onChange={(v) => setProductoForm((f) => ({ ...f, medida_especificacion: v }))} placeholder="195/65R15" />
           <div>
             <label style={labelStyle()}>Aplica a</label>
-            <select value={productoForm.aplica_a} onChange={(e) => setProductoForm((f) => ({ ...f, aplica_a: e.target.value }))} style={inputStyle()}>
-              <option value="carro">Carro</option>
-              <option value="moto">Moto</option>
-              <option value="ambos">Ambos</option>
+            <select
+              value={productoForm.aplica_a}
+              required
+              data-required="true"
+              onChange={(e) => setProductoForm((f) => ({ ...f, aplica_a: e.target.value }))}
+              style={inputStyle()}
+            >
+              {opcionesAplicaCategorias().map((op) => (
+                <option key={op.value} value={op.value}>
+                  {op.label}
+                </option>
+              ))}
             </select>
           </div>
           <FormField label="Precio de venta (RD$)" required type="number" value={productoForm.precio_venta} onChange={(v) => setProductoForm((f) => ({ ...f, precio_venta: v }))} placeholder="4500" />
@@ -3703,7 +5033,7 @@ function InventarioScreen() {
     <>
       {nuevoProductoModal}
       {editarProductoModal}
-      <PageHeader title="Inventario de Taller" subtitle="Busque, edite y ajuste gomas y accesorios para motocicletas y automóviles." />
+      <PageHeader title="Inventario de Taller" subtitle="Busque, edite y ajuste productos para todas las categorías de vehículos." />
 
       {mensajeInventario && (
         <div style={{ padding: "14px 32px 0" }}>
@@ -3837,12 +5167,14 @@ function InventarioScreen() {
                   {f}
                 </button>
               ))}
-              <button
-                onClick={() => { resetProductoForm(); setMostrarNuevoProducto(true); }}
-                style={{ display: "flex", alignItems: "center", gap: 5, padding: "7px 10px", borderRadius: 20, cursor: "pointer", background: C.red, border: "none", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.white }}
-              >
-                <PackagePlus size={13} /> NUEVO PRODUCTO
-              </button>
+              {esAdmin && (
+                <button
+                  onClick={() => { resetProductoForm(); setMostrarNuevoProducto(true); }}
+                  style={{ display: "flex", alignItems: "center", gap: 5, padding: "7px 10px", borderRadius: 20, cursor: "pointer", background: C.red, border: "none", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.white }}
+                >
+                  <PackagePlus size={13} /> NUEVO PRODUCTO
+                </button>
+              )}
             </div>
           </div>
 
@@ -3852,7 +5184,9 @@ function InventarioScreen() {
               <span style={{ flex: 1, fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.white }}>NEUMÁTICO / DETALLE</span>
               <span style={{ flex: "0 0 100px", textAlign: "center", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.white }}>DISPONIBILIDAD</span>
               <span style={{ flex: "0 0 110px", textAlign: "center", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.white }}>ESTADO</span>
-              <span style={{ flex: "0 0 70px", textAlign: "center", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.white }}>EDITAR</span>
+              {esAdmin && (
+                <span style={{ flex: "0 0 70px", textAlign: "center", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.white }}>EDITAR</span>
+              )}
             </div>
             {loading && (
               <div style={{ padding: 20, fontFamily: "Inter, sans-serif", fontSize: 13, color: C.sub }}>Cargando inventario...</div>
@@ -3871,6 +5205,7 @@ function InventarioScreen() {
               const isSelected = selectedProductId === p.id;
               return (
                 <div
+                  className="gx-inventory-row"
                   key={p.id}
                   onClick={() => setSelectedProductId(p.id)}
                   style={{
@@ -3878,48 +5213,52 @@ function InventarioScreen() {
                     cursor: "pointer", background: isSelected ? C.orangeBg : "transparent",
                   }}
                 >
-                  <div style={{ width: 44, height: 44, borderRadius: 6, background: "#D9D9D9", flexShrink: 0 }} />
+                  
                   <div style={{ flex: 1, paddingLeft: 12 }}>
                     <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 13, color: C.ink }}>{p.nombre}</div>
                     <div style={{ fontFamily: "Inter, sans-serif", fontSize: 11, color: C.sub }}>
                       Código: {p.codigo_sku || `PRD-${String(p.id).padStart(4, "0")}`} • Categoría: {(p.categoria || "—").replaceAll("_", " ")} • Marca: {p.marca || "—"} • Medida: {p.medida_especificacion || "—"}
                     </div>
                     <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 10, color: p.aplica_a === "moto" ? C.orange : p.aplica_a === "carro" ? C.red : C.green, marginTop: 3 }}>
-                      Aplica a: {p.aplica_a === "moto" ? "Motocicleta" : p.aplica_a === "carro" ? "Vehículo de 4 ruedas" : "Ambos"}
+                      Aplica a: {labelAplicaCategoria(p.aplica_a)}
                     </div>
                   </div>
                   <span style={{ flex: "0 0 100px", textAlign: "center", fontFamily: "Inter, sans-serif", fontWeight: 600, fontSize: 13, color: C.ink }}>{p.stock_actual} uds</span>
                   <div style={{ flex: "0 0 110px", display: "flex", justifyContent: "center" }}>
                     <span style={{ background: s.bg, color: s.color, borderRadius: 6, padding: "4px 10px", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11 }}>{status}</span>
                   </div>
-                  <div style={{ flex: "0 0 70px", display: "flex", justifyContent: "center" }}>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        abrirEditarProducto(p);
-                      }}
-                      title="Editar producto"
-                      style={{
-                        width: 34,
-                        height: 34,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        border: `1px solid ${C.border}`,
-                        background: C.white,
-                        borderRadius: 7,
-                        cursor: "pointer",
-                      }}
-                    >
-                      <Pencil size={14} color={C.ink} />
-                    </button>
-                  </div>
+                  {esAdmin && (
+                    <div style={{ flex: "0 0 70px", display: "flex", justifyContent: "center" }}>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          abrirEditarProducto(p);
+                        }}
+                        title="Editar producto"
+                        style={{
+                          width: 34,
+                          height: 34,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          border: `1px solid ${C.border}`,
+                          background: C.white,
+                          borderRadius: 7,
+                          cursor: "pointer",
+                        }}
+                      >
+                        <Pencil size={14} color={C.ink} />
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
         </div>
 
+        {esAdmin && (
+          <>
         {/* Right */}
         <div className="gx-side-column" style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 320px", maxWidth: 360 }}>
           <div style={{ ...cardStyle, padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
@@ -3966,12 +5305,14 @@ function InventarioScreen() {
                 style={{ width: "100%", boxSizing: "border-box", padding: 12, background: C.bg, border: "none", borderRadius: 6, fontFamily: "Inter, sans-serif", fontSize: 13, color: C.ink }}
               />
             </div>
-            <button
-              onClick={registrarAjuste}
-              style={{ padding: 12, background: C.red, border: "none", borderRadius: 8, cursor: "pointer", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 13, color: C.white }}
-            >
-              REGISTRAR AJUSTE
-            </button>
+            {esAdmin ? (
+              <button
+                onClick={registrarAjuste}
+                style={{ padding: 12, background: C.red, border: "none", borderRadius: 8, cursor: "pointer", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 13, color: C.white }}
+              >
+                REGISTRAR AJUSTE
+              </button>
+) : null}
           </div>
 
           <div style={{ ...cardStyle, padding: 16 }}>
@@ -3992,6 +5333,1115 @@ function InventarioScreen() {
               ))}
             </div>
           </div>
+        </div>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+function ServiciosScreen({ perfil }) {
+  const esAdmin = perfil?.rol === "administrador";
+  const [servicios, setServicios] = useState([]);
+  const [tarifas, setTarifas] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busqueda, setBusqueda] = useState("");
+  const [filtroCategoria, setFiltroCategoria] = useState("todos");
+  const [mostrarModal, setMostrarModal] = useState(false);
+  const [editando, setEditando] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  const [mensaje, setMensaje] = useState(null);
+
+  const [form, setForm] = useState({
+    codigo: "",
+    nombre: "",
+    categoria: "neumaticos",
+    descripcion: "",
+    precio: "",
+    aplica_a: "todos",
+    activo: true,
+    tarifas: {},
+  });
+
+  async function cargarServicios() {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("servicios")
+      .select("*")
+      .order("nombre");
+
+    if (error) {
+      setMensaje({ tipo: "error", texto: "No se pudieron cargar los servicios: " + error.message });
+      setServicios([]);
+    } else {
+      setServicios(data || []);
+    }
+
+    const { data: tarifasData, error: tarifasError } = await supabase
+      .from("servicio_precios")
+      .select("*");
+
+    if (tarifasError) {
+      setMensaje({ tipo: "error", texto: "No se pudieron cargar las tarifas: " + tarifasError.message });
+      setTarifas([]);
+    } else {
+      setTarifas(tarifasData || []);
+    }
+
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    cargarServicios();
+  }, []);
+
+  function abrirNuevo() {
+    setEditando(null);
+    setForm({
+      codigo: "",
+      nombre: "",
+      categoria: "neumaticos",
+      descripcion: "",
+      precio: "",
+      aplica_a: "todos",
+      activo: true,
+      tarifas: Object.fromEntries(CATEGORIAS_VEHICULO.map((c) => [c.value, ""])),
+    });
+    setMensaje(null);
+    setMostrarModal(true);
+  }
+
+  function abrirEditar(s) {
+    setEditando(s);
+    setForm({
+      codigo: s.codigo || "",
+      nombre: s.nombre || "",
+      categoria: s.categoria || "neumaticos",
+      descripcion: s.descripcion || "",
+      precio: String(s.precio ?? ""),
+      aplica_a: s.aplica_a || "todos",
+      activo: s.activo !== false,
+      tarifas: Object.fromEntries(
+        CATEGORIAS_VEHICULO.map((c) => {
+          const tarifa = tarifas.find(
+            (t) => t.servicio_id === s.id && t.categoria_vehiculo === c.value
+          );
+          return [c.value, tarifa ? String(tarifa.precio) : ""];
+        })
+      ),
+    });
+    setMensaje(null);
+    setMostrarModal(true);
+  }
+
+  async function guardarServicio() {
+    if (!esAdmin) return;
+    if (!form.nombre.trim() || !form.precio) {
+      setMensaje({ tipo: "error", texto: "Nombre y precio son obligatorios." });
+      return;
+    }
+
+    const precio = Number(form.precio);
+    if (!Number.isFinite(precio) || precio < 0) {
+      setMensaje({ tipo: "error", texto: "El precio no es válido." });
+      return;
+    }
+
+    setGuardando(true);
+    setMensaje(null);
+
+    const payload = {
+      nombre: form.nombre.trim(),
+      categoria: form.categoria,
+      descripcion: form.descripcion.trim() || null,
+      precio,
+      aplica_a: form.aplica_a,
+      activo: form.activo,
+    };
+
+    let result;
+    if (editando) {
+      result = await supabase
+        .from("servicios")
+        .update(payload)
+        .eq("id", editando.id)
+        .select()
+        .single();
+    } else {
+      result = await supabase
+        .from("servicios")
+        .insert(payload)
+        .select()
+        .single();
+    }
+
+    if (result.error) {
+      setMensaje({
+        tipo: "error",
+        texto: "No se pudo guardar el servicio: " + result.error.message,
+      });
+      setGuardando(false);
+      return;
+    }
+
+    const servicioGuardado = result.data;
+
+    const tarifasPayload = CATEGORIAS_VEHICULO
+      .filter((c) => String(form.tarifas?.[c.value] ?? "").trim() !== "")
+      .map((c) => ({
+        servicio_id: servicioGuardado.id,
+        categoria_vehiculo: c.value,
+        precio: Number(form.tarifas[c.value]),
+      }))
+      .filter((t) => Number.isFinite(t.precio) && t.precio >= 0);
+
+    if (tarifasPayload.length > 0) {
+      const { error: tarifasError } = await supabase
+        .from("servicio_precios")
+        .upsert(tarifasPayload, {
+          onConflict: "servicio_id,categoria_vehiculo",
+        });
+
+      if (tarifasError) {
+        setMensaje({
+          tipo: "error",
+          texto: "El servicio se guardó, pero hubo un error al guardar las tarifas: " + tarifasError.message,
+        });
+        setGuardando(false);
+        return;
+      }
+    }
+
+    setMostrarModal(false);
+    setMensaje({
+      tipo: "exito",
+      texto: editando ? "Servicio actualizado correctamente." : "Servicio creado correctamente.",
+    });
+    await cargarServicios();
+    setGuardando(false);
+  }
+
+  const filtrados = servicios.filter((s) => {
+    const q = busqueda.trim().toLowerCase();
+    const coincideCategoria = filtroCategoria === "todos" || s.categoria === filtroCategoria;
+    const coincideTexto =
+      !q ||
+      `${s.codigo || ""} ${s.nombre || ""} ${s.descripcion || ""}`.toLowerCase().includes(q);
+
+    return coincideCategoria && coincideTexto;
+  });
+
+  return (
+    <>
+      {mostrarModal && (
+        <Modal
+          title={editando ? "Editar servicio" : "Registrar nuevo servicio"}
+          subtitle="Los servicios no manejan stock; representan mano de obra o trabajos realizados."
+          onClose={() => !guardando && setMostrarModal(false)}
+          width={760}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
+              <div>
+                <label style={labelStyle()}>Código</label>
+                <div style={{ ...inputStyle(), display: "flex", alignItems: "center", color: C.sub, fontWeight: 700 }}>
+                  {editando ? (form.codigo || "—") : "Se genera automáticamente al guardar"}
+                </div>
+              </div>
+              <FormField label="Nombre del servicio" required value={form.nombre} onChange={(v) => setForm((f) => ({ ...f, nombre: v }))} />
+
+              <div>
+                <label style={labelStyle()}>Categoría *</label>
+                <select value={form.categoria} required data-required="true" onChange={(e) => setForm((f) => ({ ...f, categoria: e.target.value }))} style={inputStyle()}>
+                  <option value="neumaticos">Neumáticos</option>
+                  <option value="mantenimiento">Mantenimiento</option>
+                  <option value="lubricacion">Lubricación</option>
+                  <option value="revision">Revisión</option>
+                  <option value="otro">Otro</option>
+                </select>
+              </div>
+
+              <div>
+                <label style={labelStyle()}>Aplica a *</label>
+                <select value={form.aplica_a} required data-required="true" onChange={(e) => setForm((f) => ({ ...f, aplica_a: e.target.value }))} style={inputStyle()}>
+                  {opcionesAplicaCategorias().map((op) => (
+                    <option key={op.value} value={op.value}>{op.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <FormField label="Precio (RD$)" required type="number" value={form.precio} onChange={(v) => setForm((f) => ({ ...f, precio: v }))} />
+            </div>
+
+            <div style={{ padding: 14, background: C.bg, borderRadius: 9, border: `1px solid ${C.border}` }}>
+              <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 800, fontSize: 12, color: C.ink }}>
+                Tarifas por categoría de vehículo
+              </div>
+              <div style={{ fontFamily: "Inter, sans-serif", fontSize: 9, color: C.sub, marginTop: 3, marginBottom: 12 }}>
+                Si una categoría tiene una tarifa específica, Facturación la utilizará automáticamente. Si está vacía, se usa el precio base.
+              </div>
+
+              <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 10 }}>
+                {CATEGORIAS_VEHICULO.map((cat) => (
+                  <div key={cat.value}>
+                    <label style={labelStyle()}>{cat.label}</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={form.tarifas?.[cat.value] ?? ""}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          tarifas: {
+                            ...f.tarifas,
+                            [cat.value]: e.target.value,
+                          },
+                        }))
+                      }
+                      placeholder={`Precio base: ${form.precio || "0"}`}
+                      style={inputStyle()}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label style={labelStyle()}>Descripción</label>
+              <textarea
+                rows={3}
+                value={form.descripcion}
+                onChange={(e) => setForm((f) => ({ ...f, descripcion: e.target.value }))}
+                placeholder="Describe brevemente el trabajo..."
+                style={{ ...inputStyle(), resize: "vertical" }}
+              />
+            </div>
+
+            <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontFamily: "Inter, sans-serif", fontSize: 11, color: C.ink }}>
+              <input
+                type="checkbox"
+                checked={form.activo}
+                onChange={(e) => setForm((f) => ({ ...f, activo: e.target.checked }))}
+              />
+              Servicio activo
+            </label>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+              <button
+                className="gx-client-service-cancel"
+                onClick={() => setMostrarModal(false)}
+                disabled={guardando}
+              >
+                CANCELAR
+              </button>
+              <button
+                onClick={guardarServicio}
+                disabled={guardando}
+                style={{ display: "flex", alignItems: "center", gap: 7, padding: "10px 18px", background: C.red, border: "none", borderRadius: 7, cursor: guardando ? "default" : "pointer", color: C.white, fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11 }}
+              >
+                <Save size={14} /> {guardando ? "GUARDANDO..." : "GUARDAR SERVICIO"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      <PageHeader
+        title="Catálogo de Servicios"
+        subtitle="Administra los trabajos y precios que ofrece GomaExpress."
+        right={
+          esAdmin ? (
+            <button
+              onClick={abrirNuevo}
+              style={{ display: "flex", alignItems: "center", gap: 7, padding: "10px 14px", background: C.red, border: "none", borderRadius: 7, cursor: "pointer", color: C.white, fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11 }}
+            >
+              <Plus size={14} /> NUEVO SERVICIO
+            </button>
+          ) : null
+        }
+      />
+
+      <div className="gx-screen-pad" style={{ padding: 32, display: "flex", flexDirection: "column", gap: 16 }}>
+        {mensaje && (
+          <div style={{ padding: 12, borderRadius: 8, background: mensaje.tipo === "exito" ? C.greenBg : C.redBg }}>
+            <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: mensaje.tipo === "exito" ? C.green : C.red }}>
+              {mensaje.texto}
+            </span>
+          </div>
+        )}
+
+        <div className="gx-card-mobile" style={{ ...cardStyle, padding: 20 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
+            <div style={{ flex: "1 1 300px", display: "flex", alignItems: "center", gap: 8, padding: 10, background: C.bg, borderRadius: 8 }}>
+              <Search size={15} color={C.sub} />
+              <input
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar por código, servicio o descripción..."
+                style={{ flex: 1, border: "none", outline: "none", background: "transparent", fontFamily: "Inter, sans-serif", fontSize: 12, color: C.ink }}
+              />
+            </div>
+
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {[
+                ["todos", "Todos"],
+                ["neumaticos", "Neumáticos"],
+                ["mantenimiento", "Mantenimiento"],
+                ["lubricacion", "Lubricación"],
+                ["revision", "Revisión"],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  onClick={() => setFiltroCategoria(value)}
+                  style={{
+                    padding: "7px 10px",
+                    borderRadius: 18,
+                    cursor: "pointer",
+                    border: filtroCategoria === value ? `1px solid ${C.red}` : `1px solid ${C.border}`,
+                    background: filtroCategoria === value ? C.red : C.bg,
+                    color: filtroCategoria === value ? C.white : C.ink,
+                    fontFamily: "Inter, sans-serif",
+                    fontWeight: 700,
+                    fontSize: 9,
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {loading ? (
+            <div style={{ padding: 20, fontFamily: "Inter, sans-serif", fontSize: 11, color: C.sub }}>Cargando servicios...</div>
+          ) : (
+            <div className="gx-table-scroll" style={{ overflowX: "auto" }}>
+              <div style={{ minWidth: 760 }}>
+                <div style={{ display: "grid", gridTemplateColumns: esAdmin
+                    ? "100px 1fr 130px 130px 120px 90px"
+                    : "100px 1fr 130px 130px 120px", gap: 8, padding: 10, background: C.ink, borderRadius: 6 }}>
+                  {(esAdmin
+                    ? ["CÓDIGO", "SERVICIO", "CATEGORÍA", "APLICA A", "PRECIO", "EDITAR"]
+                    : ["CÓDIGO", "SERVICIO", "CATEGORÍA", "APLICA A", "PRECIO"]
+                  ).map((h, i) => (
+                    <span key={h} style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 9, color: C.white, textAlign: i === 4 ? "right" : "left" }}>{h}</span>
+                  ))}
+                </div>
+
+                {filtrados.map((s) => (
+                  <div
+                    className="gx-service-row"
+                    key={s.id}
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: esAdmin
+                        ? "100px 1fr 130px 130px 120px 90px"
+                        : "100px 1fr 130px 130px 120px",
+                      gap: 8,
+                      padding: "11px 10px",
+                      borderBottom: `1px solid ${C.border}`,
+                      alignItems: "center",
+                      opacity: s.activo ? 1 : 0.5,
+                    }}
+                  >
+                    <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 10, color: C.red }}>{s.codigo}</span>
+                    <div>
+                      <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.ink }}>{s.nombre}</div>
+                      {s.descripcion && <div style={{ fontFamily: "Inter, sans-serif", fontSize: 9, color: C.sub, marginTop: 3 }}>{s.descripcion}</div>}
+                    </div>
+                    <span style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.ink, textTransform: "capitalize" }}>{s.categoria.replaceAll("_", " ")}</span>
+                    <span style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.ink }}>{labelAplicaCategoria(s.aplica_a)}</span>
+                    <strong style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.ink, textAlign: "right" }}>{formatMoney(s.precio)}</strong>
+                    {esAdmin && (
+                      <button
+                        onClick={() => abrirEditar(s)}
+                        style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5, padding: "7px 10px", border: "none", background: C.red, color: C.white, borderRadius: 6, cursor: "pointer", fontFamily: "Inter, sans-serif", fontWeight: 800, fontSize: 8 }}
+                      >
+                        <Pencil size={11} color={C.white} /> EDITAR
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+
+/* ---------------------------------------------------------
+   PANTALLA: USUARIOS / EMPLEADOS
+--------------------------------------------------------- */
+function UsuariosScreen({ perfilActual }) {
+  const [empleados, setEmpleados] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busqueda, setBusqueda] = useState("");
+  const [filtroEstado, setFiltroEstado] = useState("todos");
+  const [mostrarNuevo, setMostrarNuevo] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [cambiandoId, setCambiandoId] = useState(null);
+  const [mensaje, setMensaje] = useState(null);
+
+  const [form, setForm] = useState({
+    nombre: "",
+    email: "",
+    password: "",
+    rol: "cajero",
+  });
+
+  async function cargarEmpleados() {
+    setLoading(true);
+
+    const { data, error } = await supabase
+      .from("empleados")
+      .select("id, user_id, nombre, email, rol, activo, creado_en, ultimo_acceso")
+      .order("creado_en", { ascending: false });
+
+    if (error) {
+      setMensaje({
+        tipo: "error",
+        texto: "No se pudieron cargar los usuarios: " + error.message,
+      });
+      setEmpleados([]);
+    } else {
+      setEmpleados(data || []);
+    }
+
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    cargarEmpleados();
+  }, []);
+
+  function abrirNuevoUsuario() {
+    setForm({
+      nombre: "",
+      email: "",
+      password: "",
+      rol: "cajero",
+    });
+    setMensaje(null);
+    setEmailTocado(false);
+    setMostrarNuevo(true);
+  }
+
+  async function crearUsuario() {
+    const nombre = form.nombre.trim();
+    const email = form.email.trim().toLowerCase();
+    const password = form.password;
+
+    if (!nombre || !email || !password) {
+      setMensaje({
+        tipo: "error",
+        texto: "Nombre, correo y contraseña temporal son obligatorios.",
+      });
+      return;
+    }
+
+    if (!VALIDATION_RULES.nombre.test(nombre)) {
+      setMensaje({
+        tipo: "error",
+        texto: "El nombre contiene caracteres no compatibles.",
+      });
+      return;
+    }
+
+    const validacionEmail = validarEmailEstricto(email);
+
+    if (!validacionEmail.ok) {
+      setEmailTocado(true);
+      setMensaje({
+        tipo: "error",
+        texto: validacionEmail.mensaje,
+      });
+      return;
+    }
+
+    if (password.length < 8) {
+      setMensaje({
+        tipo: "error",
+        texto: "La contraseña temporal debe tener al menos 8 caracteres.",
+      });
+      return;
+    }
+
+    setGuardando(true);
+    setMensaje(null);
+
+    const { data, error } = await supabase.functions.invoke("crear-empleado", {
+      body: {
+        nombre,
+        email,
+        password,
+        rol: form.rol,
+      },
+    });
+
+    if (error) {
+      setMensaje({
+        tipo: "error",
+        texto: "No se pudo crear el usuario: " + (error.message || "Error al invocar la función."),
+      });
+      setGuardando(false);
+      return;
+    }
+
+    if (data?.error) {
+      setMensaje({
+        tipo: "error",
+        texto: "No se pudo crear el usuario: " + data.error,
+      });
+      setGuardando(false);
+      return;
+    }
+
+    setMostrarNuevo(false);
+    setMensaje({
+      tipo: "exito",
+      texto: `${nombre} fue creado correctamente como ${form.rol === "administrador" ? "Administrador" : "Cajero"}.`,
+    });
+
+    await cargarEmpleados();
+    setGuardando(false);
+  }
+
+  async function cambiarEstado(empleado) {
+    if (empleado.id === perfilActual?.id && empleado.activo) {
+      setMensaje({
+        tipo: "error",
+        texto: "No puedes desactivar tu propio usuario mientras tienes la sesión abierta.",
+      });
+      return;
+    }
+
+    const nuevoEstado = !empleado.activo;
+    const verbo = nuevoEstado ? "reactivar" : "desactivar";
+
+    if (!window.confirm(`¿Deseas ${verbo} a ${empleado.nombre}?`)) return;
+
+    setCambiandoId(empleado.id);
+    setMensaje(null);
+
+    const { error } = await supabase
+      .from("empleados")
+      .update({ activo: nuevoEstado })
+      .eq("id", empleado.id);
+
+    if (error) {
+      setMensaje({
+        tipo: "error",
+        texto: `No se pudo ${verbo} el usuario: ${error.message}`,
+      });
+      setCambiandoId(null);
+      return;
+    }
+
+    setEmpleados((prev) =>
+      prev.map((e) =>
+        e.id === empleado.id ? { ...e, activo: nuevoEstado } : e
+      )
+    );
+
+    setMensaje({
+      tipo: "exito",
+      texto: `${empleado.nombre} fue ${nuevoEstado ? "reactivado" : "desactivado"} correctamente.`,
+    });
+
+    setCambiandoId(null);
+  }
+
+  const filtrados = empleados.filter((e) => {
+    const q = busqueda.trim().toLowerCase();
+
+    const coincideTexto =
+      !q ||
+      `${e.nombre || ""} ${e.email || ""} ${e.rol || ""}`
+        .toLowerCase()
+        .includes(q);
+
+    const coincideEstado =
+      filtroEstado === "todos" ||
+      (filtroEstado === "activos" && e.activo) ||
+      (filtroEstado === "inactivos" && !e.activo);
+
+    return coincideTexto && coincideEstado;
+  });
+
+  const totalActivos = empleados.filter((e) => e.activo).length;
+  const totalCajeros = empleados.filter((e) => e.activo && e.rol === "cajero").length;
+  const totalAdmins = empleados.filter((e) => e.activo && e.rol === "administrador").length;
+
+  return (
+    <>
+      {mostrarNuevo && (
+        <Modal
+          title="Crear nuevo usuario"
+          subtitle="El empleado podrá iniciar sesión en GomaExpress con el correo y contraseña asignados."
+          onClose={() => !guardando && setMostrarNuevo(false)}
+          width={680}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div
+              className="gx-form-grid"
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+                gap: 12,
+              }}
+            >
+              <FormField
+                label="Nombre completo"
+                required
+                validation="nombre"
+                value={form.nombre}
+                onChange={(v) => setForm((f) => ({ ...f, nombre: v }))}
+                placeholder="Ej. Juan Pérez"
+              />
+
+              <div className="gx-field">
+                <label style={labelStyle()}>Correo electrónico *</label>
+                <input
+                  type="email"
+                  value={form.email}
+                  autoComplete="off"
+                  spellCheck={false}
+                  inputMode="email"
+                  onBlur={() => setEmailTocado(true)}
+                  onChange={(e) => {
+                    setForm((f) => ({
+                      ...f,
+                      email: e.target.value.replace(/\s/g, "").toLowerCase(),
+                    }));
+                    if (emailTocado) setEmailTocado(true);
+                  }}
+                  placeholder="juan@gomaexpress.com"
+                  className={
+                    emailTocado && !validarEmailEstricto(form.email).ok
+                      ? "gx-input-error"
+                      : ""
+                  }
+                  style={{
+                    ...inputStyle(),
+                    ...(emailTocado && !validarEmailEstricto(form.email).ok
+                      ? {
+                          border: `1px solid ${C.red}`,
+                          background: "#FFF8F8",
+                        }
+                      : {}),
+                  }}
+                />
+                {emailTocado && !validarEmailEstricto(form.email).ok && (
+                  <div
+                    style={{
+                      marginTop: 5,
+                      color: C.red,
+                      fontSize: 10,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {validarEmailEstricto(form.email).mensaje}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label style={labelStyle()}>Rol *</label>
+                <select
+                  value={form.rol}
+                  required
+                  data-required="true"
+                  onChange={(e) => setForm((f) => ({ ...f, rol: e.target.value }))}
+                  style={inputStyle()}
+                >
+                  <option value="cajero">Cajero</option>
+                  <option value="administrador">Administrador</option>
+                </select>
+              </div>
+
+              <div>
+                <label style={labelStyle()}>Contraseña temporal *</label>
+                <input
+                  type="password"
+                  value={form.password}
+                  required
+                  data-required="true"
+                  minLength={8}
+                  autoComplete="new-password"
+                  onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                  placeholder="Mínimo 8 caracteres"
+                  style={inputStyle()}
+                />
+                <div
+                  style={{
+                    marginTop: 5,
+                    fontFamily: "Inter, sans-serif",
+                    fontSize: 9,
+                    color: C.sub,
+                  }}
+                >
+                  Comparte esta contraseña con el empleado de forma privada.
+                </div>
+              </div>
+            </div>
+
+            {mensaje?.tipo === "error" && (
+              <div
+                style={{
+                  padding: 11,
+                  borderRadius: 8,
+                  background: C.redBg,
+                  color: C.red,
+                  fontSize: 11,
+                  fontWeight: 700,
+                }}
+              >
+                {mensaje.texto}
+              </div>
+            )}
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: 10,
+                flexWrap: "wrap",
+              }}
+            >
+              <button
+                className="gx-client-service-cancel"
+                onClick={() => setMostrarNuevo(false)}
+                disabled={guardando}
+              >
+                CANCELAR
+              </button>
+
+              <button
+                onClick={crearUsuario}
+                disabled={guardando}
+                style={{
+                  minHeight: 38,
+                  padding: "10px 18px",
+                  background: C.red,
+                  color: C.white,
+                  border: "none",
+                  borderRadius: 7,
+                  cursor: guardando ? "default" : "pointer",
+                  fontWeight: 800,
+                  fontSize: 11,
+                  opacity: guardando ? 0.65 : 1,
+                }}
+              >
+                {guardando ? "CREANDO..." : "CREAR USUARIO"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      <PageHeader
+        title="Usuarios y Empleados"
+        subtitle="Administre los usuarios que pueden iniciar sesión en GomaExpress."
+        right={
+          <button
+            onClick={abrirNuevoUsuario}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 7,
+              padding: "10px 14px",
+              background: C.red,
+              border: "none",
+              borderRadius: 7,
+              cursor: "pointer",
+              color: C.white,
+              fontWeight: 800,
+              fontSize: 11,
+            }}
+          >
+            <UserRoundPlus size={15} />
+            NUEVO USUARIO
+          </button>
+        }
+      />
+
+      <div
+        className="gx-screen-pad"
+        style={{
+          padding: 32,
+          display: "flex",
+          flexDirection: "column",
+          gap: 20,
+        }}
+      >
+        {mensaje && !mostrarNuevo && (
+          <div
+            style={{
+              padding: 12,
+              borderRadius: 8,
+              background: mensaje.tipo === "exito" ? C.greenBg : C.redBg,
+            }}
+          >
+            <span
+              style={{
+                fontWeight: 700,
+                fontSize: 11,
+                color: mensaje.tipo === "exito" ? C.green : C.red,
+              }}
+            >
+              {mensaje.texto}
+            </span>
+          </div>
+        )}
+
+        <div
+          className="gx-dashboard-metrics"
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+            gap: 14,
+          }}
+        >
+          {[
+            ["USUARIOS ACTIVOS", totalActivos],
+            ["CAJEROS ACTIVOS", totalCajeros],
+            ["ADMINISTRADORES", totalAdmins],
+          ].map(([label, value]) => (
+            <div
+              key={label}
+              style={{
+                ...cardStyle,
+                padding: 18,
+                border: `1px solid ${C.border}`,
+              }}
+            >
+              <div style={{ fontSize: 10, fontWeight: 700, color: C.sub }}>
+                {label}
+              </div>
+              <div
+                style={{
+                  marginTop: 7,
+                  fontFamily: "Gabarito, sans-serif",
+                  fontWeight: 900,
+                  fontSize: 26,
+                  color: C.ink,
+                }}
+              >
+                {value}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div
+          className="gx-card-mobile"
+          style={{
+            ...cardStyle,
+            padding: 20,
+            border: `1px solid ${C.border}`,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              gap: 10,
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              marginBottom: 16,
+            }}
+          >
+            <div
+              style={{
+                flex: "1 1 300px",
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: 10,
+                background: C.bg,
+                border: `1px solid ${C.border}`,
+                borderRadius: 8,
+              }}
+            >
+              <Search size={15} color={C.sub} />
+              <input
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar por nombre, correo o rol..."
+                style={{
+                  flex: 1,
+                  border: "none",
+                  outline: "none",
+                  background: "transparent",
+                  fontSize: 12,
+                  color: C.ink,
+                }}
+              />
+            </div>
+
+            <div style={{ display: "flex", gap: 6 }}>
+              {[
+                ["todos", "Todos"],
+                ["activos", "Activos"],
+                ["inactivos", "Inactivos"],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  onClick={() => setFiltroEstado(value)}
+                  style={{
+                    padding: "8px 11px",
+                    borderRadius: 7,
+                    cursor: "pointer",
+                    background: filtroEstado === value ? C.red : C.bg,
+                    color: filtroEstado === value ? C.white : C.ink,
+                    border:
+                      filtroEstado === value
+                        ? `1px solid ${C.red}`
+                        : `1px solid ${C.border}`,
+                    fontWeight: 700,
+                    fontSize: 10,
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {loading ? (
+            <div style={{ padding: 20, fontSize: 11, color: C.sub }}>
+              Cargando usuarios...
+            </div>
+          ) : (
+            <div className="gx-table-scroll" style={{ overflowX: "auto" }}>
+              <div style={{ minWidth: 800 }}>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1.3fr 1.5fr 110px 100px 130px 120px",
+                    gap: 8,
+                    padding: 11,
+                    background: C.ink,
+                    borderRadius: 6,
+                  }}
+                >
+                  {["NOMBRE", "CORREO", "ROL", "ESTADO", "CREADO", "ACCIÓN"].map((h) => (
+                    <span
+                      key={h}
+                      style={{
+                        fontWeight: 800,
+                        fontSize: 9,
+                        color: C.white,
+                      }}
+                    >
+                      {h}
+                    </span>
+                  ))}
+                </div>
+
+                {filtrados.length === 0 && (
+                  <div style={{ padding: 18, fontSize: 11, color: C.sub }}>
+                    No hay usuarios que coincidan con el filtro.
+                  </div>
+                )}
+
+                {filtrados.map((e) => {
+                  const esPropio = e.id === perfilActual?.id;
+
+                  return (
+                    <div
+                      key={e.id}
+                      className="gx-service-row gx-user-row"
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "1.3fr 1.5fr 110px 100px 130px 120px",
+                        gap: 8,
+                        padding: "12px 11px",
+                        borderBottom: `1px solid ${C.border}`,
+                        alignItems: "center",
+                      }}
+                    >
+                      <div>
+                        <div className="gx-user-name" style={{ fontWeight: 800, fontSize: 13, color: C.ink }}>
+                          {e.nombre}{esPropio ? " (Tú)" : ""}
+                        </div>
+                        <div style={{ marginTop: 3, fontSize: 8, color: C.sub }}>
+                          ID empleado: {e.id}
+                        </div>
+                      </div>
+
+                      <span className="gx-user-email" style={{ fontSize: 12, color: C.ink }}>
+                        {e.email || "—"}
+                      </span>
+
+                      <span
+                        style={{
+                          width: "fit-content",
+                          padding: "4px 8px",
+                          borderRadius: 5,
+                          background: e.rol === "administrador" ? C.orangeBg : C.bg,
+                          color: e.rol === "administrador" ? C.orange : C.ink,
+                          fontWeight: 800,
+                          fontSize: 9,
+                        }}
+                      >
+                        {e.rol === "administrador" ? "Administrador" : "Cajero"}
+                      </span>
+
+                      <span
+                        style={{
+                          width: "fit-content",
+                          padding: "4px 8px",
+                          borderRadius: 5,
+                          background: e.activo ? C.greenBg : C.redBg,
+                          color: e.activo ? C.green : C.red,
+                          fontWeight: 800,
+                          fontSize: 9,
+                        }}
+                      >
+                        {e.activo ? "Activo" : "Inactivo"}
+                      </span>
+
+                      <span style={{ fontSize: 9, color: C.sub }}>
+                        {e.creado_en ? new Date(e.creado_en).toLocaleDateString("es-DO") : "—"}
+                      </span>
+
+                      <button
+                        onClick={() => cambiarEstado(e)}
+                        disabled={cambiandoId === e.id || (esPropio && e.activo)}
+                        style={{
+                          padding: "7px 9px",
+                          borderRadius: 6,
+                          cursor:
+                            cambiandoId === e.id || (esPropio && e.activo)
+                              ? "not-allowed"
+                              : "pointer",
+                          border: `1px solid ${e.activo ? C.red : C.green}`,
+                          background: e.activo ? C.redBg : C.greenBg,
+                          color: e.activo ? C.red : C.green,
+                          fontWeight: 800,
+                          fontSize: 8,
+                          opacity:
+                            cambiandoId === e.id || (esPropio && e.activo)
+                              ? 0.55
+                              : 1,
+                        }}
+                      >
+                        {cambiandoId === e.id
+                          ? "GUARDANDO..."
+                          : e.activo
+                          ? "DESACTIVAR"
+                          : "REACTIVAR"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </>
@@ -4027,6 +6477,7 @@ function ClientesScreen() {
 
   const [nuevoVehiculo, setNuevoVehiculo] = useState({
     tipo: "carro",
+    categoria: "automovil",
     marca: "",
     modelo: "",
     placa: "",
@@ -4042,6 +6493,7 @@ function ClientesScreen() {
   const [vehiculoEditForm, setVehiculoEditForm] = useState({
     id: null,
     tipo: "carro",
+    categoria: "automovil",
     marca: "",
     modelo: "",
     placa: "",
@@ -4170,6 +6622,7 @@ function ClientesScreen() {
       .insert({
         cliente_id: selectedId,
         tipo: nuevoVehiculo.tipo,
+        categoria: nuevoVehiculo.categoria,
         marca: nuevoVehiculo.marca.trim(),
         modelo: nuevoVehiculo.modelo.trim(),
         placa: nuevoVehiculo.placa.trim() || null,
@@ -4185,7 +6638,7 @@ function ClientesScreen() {
     }
 
     setVehiculos((prev) => [data, ...prev]);
-    setNuevoVehiculo({ tipo: "carro", marca: "", modelo: "", placa: "", subtipo: "" });
+    setNuevoVehiculo({ tipo: "carro", categoria: "automovil", marca: "", modelo: "", placa: "", subtipo: "" });
     setMostrarNuevoVehiculo(false);
     setMensajeClientes({ tipo: "exito", texto: "Vehículo registrado correctamente." });
     setGuardandoVehiculo(false);
@@ -4207,8 +6660,16 @@ function ClientesScreen() {
   async function guardarEdicionCliente() {
     if (!selectedId) return;
 
-    if (!clienteEditForm.nombre_completo.trim()) {
-      setMensajeClientes({ tipo: "error", texto: "El nombre del cliente es obligatorio." });
+    const erroresCliente = [];
+    if (validateValue(clienteEditForm.nombre_completo, { required: true, validation: "nombre" })) erroresCliente.push("Nombre completo");
+    if (validateValue(clienteEditForm.telefono, { required: true, validation: "telefono" })) erroresCliente.push("Teléfono");
+    if (validateValue(clienteEditForm.cedula_rnc, { validation: "cedula" })) erroresCliente.push("Cédula");
+
+    if (erroresCliente.length) {
+      setMensajeClientes({
+        tipo: "error",
+        texto: `Revisa los campos marcados en rojo: ${erroresCliente.join(", ")}.`,
+      });
       return;
     }
 
@@ -4242,6 +6703,7 @@ function ClientesScreen() {
     setVehiculoEditForm({
       id: v.id,
       tipo: v.tipo || "carro",
+      categoria: v.categoria || categoriaDefaultParaTipo(v.tipo || "carro"),
       marca: v.marca || "",
       modelo: v.modelo || "",
       placa: v.placa || "",
@@ -4266,6 +6728,7 @@ function ClientesScreen() {
       .from("vehiculos")
       .update({
         tipo: vehiculoEditForm.tipo,
+        categoria: vehiculoEditForm.categoria,
         marca: vehiculoEditForm.marca.trim(),
         modelo: vehiculoEditForm.modelo.trim(),
         placa: vehiculoEditForm.placa.trim() || null,
@@ -4310,7 +6773,7 @@ function ClientesScreen() {
         <FormField label="Teléfono" value={nuevoCliente.telefono} onChange={(v) => setNuevoCliente((f) => ({ ...f, telefono: v }))} placeholder="809-000-0000" />
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-          <button onClick={() => setMostrarNuevoCliente(false)} disabled={guardandoCliente} style={{ padding: "10px 16px", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 7, cursor: "pointer", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11 }}>
+          <button className="gx-client-service-cancel" onClick={() => setMostrarNuevoCliente(false)} disabled={guardandoCliente}>
             CANCELAR
           </button>
           <button onClick={crearClienteDesdeDirectorio} disabled={guardandoCliente} style={{ padding: "10px 18px", background: C.red, border: "none", borderRadius: 7, cursor: "pointer", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.white }}>
@@ -4331,19 +6794,43 @@ function ClientesScreen() {
       <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
         <div>
           <label style={labelStyle()}>Tipo *</label>
-          <select value={nuevoVehiculo.tipo} onChange={(e) => setNuevoVehiculo((f) => ({ ...f, tipo: e.target.value }))} style={inputStyle()}>
-            <option value="carro">Carro</option>
+          <select
+            value={nuevoVehiculo.tipo}
+            onChange={(e) => {
+              const tipo = e.target.value;
+              setNuevoVehiculo((f) => ({
+                ...f,
+                tipo,
+                categoria: categoriaDefaultParaTipo(tipo),
+              }));
+            }}
+            style={inputStyle()}
+          >
+            <option value="carro">Vehículo de 4 ruedas</option>
             <option value="moto">Motocicleta</option>
+            <option value="bicicleta">Bicicleta</option>
           </select>
         </div>
-        <FormField label="Marca" required value={nuevoVehiculo.marca} onChange={(v) => setNuevoVehiculo((f) => ({ ...f, marca: v }))} placeholder="Toyota" />
+        <div>
+          <label style={labelStyle()}>Categoría *</label>
+          <select
+            value={nuevoVehiculo.categoria}
+            onChange={(e) => setNuevoVehiculo((f) => ({ ...f, categoria: e.target.value }))}
+            style={inputStyle()}
+          >
+            {categoriasParaTipo(nuevoVehiculo.tipo).map((c) => (
+              <option key={c.value} value={c.value}>{c.label}</option>
+            ))}
+          </select>
+        </div>
+        <FormField label="Marca" required validation="nombre" value={nuevoVehiculo.marca} onChange={(v) => setNuevoVehiculo((f) => ({ ...f, marca: v }))} placeholder="Toyota" />
         <FormField label="Modelo" required value={nuevoVehiculo.modelo} onChange={(v) => setNuevoVehiculo((f) => ({ ...f, modelo: v }))} placeholder="Corolla" />
-        <FormField label="Placa" value={nuevoVehiculo.placa} onChange={(v) => setNuevoVehiculo((f) => ({ ...f, placa: v }))} placeholder="A000000" />
+        <FormField label="Placa" validation="placa" value={nuevoVehiculo.placa} onChange={(v) => setNuevoVehiculo((f) => ({ ...f, placa: v }))} placeholder="A000000" />
         <FormField label="Subtipo" value={nuevoVehiculo.subtipo} onChange={(v) => setNuevoVehiculo((f) => ({ ...f, subtipo: v }))} placeholder="Sedán, SUV, scooter..." />
       </div>
 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 18 }}>
-        <button onClick={() => setMostrarNuevoVehiculo(false)} disabled={guardandoVehiculo} style={{ padding: "10px 16px", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 7, cursor: "pointer", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11 }}>
+        <button className="gx-client-service-cancel" onClick={() => setMostrarNuevoVehiculo(false)} disabled={guardandoVehiculo}>
           CANCELAR
         </button>
         <button onClick={crearVehiculoParaCliente} disabled={guardandoVehiculo} style={{ padding: "10px 18px", background: C.red, border: "none", borderRadius: 7, cursor: "pointer", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.white }}>
@@ -4361,12 +6848,12 @@ function ClientesScreen() {
       width={560}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <FormField label="Nombre completo" required value={clienteEditForm.nombre_completo} onChange={(v) => setClienteEditForm((f) => ({ ...f, nombre_completo: v }))} />
-        <FormField label="Cédula / RNC" value={clienteEditForm.cedula_rnc} onChange={(v) => setClienteEditForm((f) => ({ ...f, cedula_rnc: v }))} />
-        <FormField label="Teléfono" value={clienteEditForm.telefono} onChange={(v) => setClienteEditForm((f) => ({ ...f, telefono: v }))} />
+        <FormField label="Nombre completo" required validation="nombre" value={clienteEditForm.nombre_completo} onChange={(v) => setClienteEditForm((f) => ({ ...f, nombre_completo: v }))} />
+        <FormField label="Cédula" validation="cedula" value={clienteEditForm.cedula_rnc} placeholder="001-1234567-8" onChange={(v) => setClienteEditForm((f) => ({ ...f, cedula_rnc: v }))} />
+        <FormField label="Teléfono" required validation="telefono" value={clienteEditForm.telefono} placeholder="(809) 555-1234" onChange={(v) => setClienteEditForm((f) => ({ ...f, telefono: v }))} />
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-          <button onClick={() => setMostrarEditarCliente(false)} disabled={guardandoEdicionCliente} style={{ padding: "10px 16px", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 7, cursor: "pointer", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11 }}>
+          <button className="gx-client-service-cancel" onClick={() => setMostrarEditarCliente(false)} disabled={guardandoEdicionCliente}>
             CANCELAR
           </button>
           <button onClick={guardarEdicionCliente} disabled={guardandoEdicionCliente} style={{ display: "flex", alignItems: "center", gap: 7, padding: "10px 18px", background: C.red, border: "none", borderRadius: 7, cursor: "pointer", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.white }}>
@@ -4387,19 +6874,43 @@ function ClientesScreen() {
       <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
         <div>
           <label style={labelStyle()}>Tipo *</label>
-          <select value={vehiculoEditForm.tipo} onChange={(e) => setVehiculoEditForm((f) => ({ ...f, tipo: e.target.value }))} style={inputStyle()}>
-            <option value="carro">Carro</option>
+          <select
+            value={vehiculoEditForm.tipo}
+            onChange={(e) => {
+              const tipo = e.target.value;
+              setVehiculoEditForm((f) => ({
+                ...f,
+                tipo,
+                categoria: categoriaDefaultParaTipo(tipo),
+              }));
+            }}
+            style={inputStyle()}
+          >
+            <option value="carro">Vehículo de 4 ruedas</option>
             <option value="moto">Motocicleta</option>
+            <option value="bicicleta">Bicicleta</option>
           </select>
         </div>
-        <FormField label="Marca" required value={vehiculoEditForm.marca} onChange={(v) => setVehiculoEditForm((f) => ({ ...f, marca: v }))} />
+        <div>
+          <label style={labelStyle()}>Categoría *</label>
+          <select
+            value={vehiculoEditForm.categoria}
+            onChange={(e) => setVehiculoEditForm((f) => ({ ...f, categoria: e.target.value }))}
+            style={inputStyle()}
+          >
+            {categoriasParaTipo(vehiculoEditForm.tipo).map((c) => (
+              <option key={c.value} value={c.value}>{c.label}</option>
+            ))}
+          </select>
+        </div>
+        <FormField label="Marca" required validation="nombre" value={vehiculoEditForm.marca} onChange={(v) => setVehiculoEditForm((f) => ({ ...f, marca: v }))} />
         <FormField label="Modelo" required value={vehiculoEditForm.modelo} onChange={(v) => setVehiculoEditForm((f) => ({ ...f, modelo: v }))} />
-        <FormField label="Placa" value={vehiculoEditForm.placa} onChange={(v) => setVehiculoEditForm((f) => ({ ...f, placa: v }))} />
+        <FormField label="Placa" validation="placa" value={vehiculoEditForm.placa} onChange={(v) => setVehiculoEditForm((f) => ({ ...f, placa: v }))} />
         <FormField label="Subtipo" value={vehiculoEditForm.subtipo} onChange={(v) => setVehiculoEditForm((f) => ({ ...f, subtipo: v }))} placeholder="Sedán, SUV, scooter..." />
       </div>
 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 18 }}>
-        <button onClick={() => setMostrarEditarVehiculo(false)} disabled={guardandoEdicionVehiculo} style={{ padding: "10px 16px", background: C.bg, border: `1px solid ${C.border}`, borderRadius: 7, cursor: "pointer", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11 }}>
+        <button className="gx-client-service-cancel" onClick={() => setMostrarEditarVehiculo(false)} disabled={guardandoEdicionVehiculo}>
           CANCELAR
         </button>
         <button onClick={guardarEdicionVehiculo} disabled={guardandoEdicionVehiculo} style={{ display: "flex", alignItems: "center", gap: 7, padding: "10px 18px", background: C.red, border: "none", borderRadius: 7, cursor: "pointer", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 11, color: C.white }}>
@@ -4493,7 +7004,7 @@ function ClientesScreen() {
             <>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                  <div style={{ width: 52, height: 52, borderRadius: 26, background: "#D9D9D9" }} />
+                  
                   <div>
                     <div style={{ fontFamily: "Gabarito, sans-serif", fontWeight: 800, fontSize: 20, color: C.ink }}>{clienteActivo.nombre_completo}</div>
                     <span style={{ background: C.orangeBg, color: C.orange, borderRadius: 4, padding: "2px 8px", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 10 }}>Cliente</span>
@@ -4525,7 +7036,7 @@ function ClientesScreen() {
                   <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 14, color: C.ink }}>Vehículos Registrados</div>
                   <button
                     onClick={() => {
-                      setNuevoVehiculo({ tipo: "carro", marca: "", modelo: "", placa: "", subtipo: "" });
+                      setNuevoVehiculo({ tipo: "carro", categoria: "automovil", marca: "", modelo: "", placa: "", subtipo: "" });
                       setMensajeClientes(null);
                       setMostrarNuevoVehiculo(true);
                     }}
@@ -4547,6 +7058,9 @@ function ClientesScreen() {
                         <Icon size={16} color={C.red} />
                         <div style={{ flex: 1 }}>
                           <div style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 12, color: C.ink }}>{v.marca} {v.modelo}</div>
+                          <div style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.sub }}>
+                            Categoría: {labelCategoriaVehiculo(v.categoria || categoriaDefaultParaTipo(v.tipo))}
+                          </div>
                           <div style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.sub }}>Placa: {v.placa || "—"}</div>
                           {v.subtipo && <div style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.sub }}>Subtipo: {v.subtipo}</div>}
                         </div>
@@ -4617,7 +7131,7 @@ function ClientesScreen() {
 /* ---------------------------------------------------------
    PANTALLA: CAJA / CIERRE DIARIO
 --------------------------------------------------------- */
-function CajaScreen() {
+function CajaScreen({ perfil }) {
   const [cajaActual, setCajaActual] = useState(null);
   const [pagosTurno, setPagosTurno] = useState([]);
   const [movimientosCaja, setMovimientosCaja] = useState([]);
@@ -4820,7 +7334,8 @@ function CajaScreen() {
       .insert({
         fondo_inicial: fondoNum,
         estado: "abierta",
-        cajero_nombre: CURRENT_OPERATOR.nombre,
+        cajero_nombre: perfil?.nombre || "Usuario",
+        empleado_apertura_id: perfil?.id || null,
       })
       .select()
       .single();
@@ -4927,6 +7442,7 @@ function CajaScreen() {
       .from("cierres_caja")
       .update({
         estado: "cerrada",
+        empleado_cierre_id: perfil?.id || null,
         total_efectivo: totalEfectivo,
         total_tarjeta: totalTarjeta,
         total_transferencia: totalTransferencia,
@@ -5351,7 +7867,7 @@ function CajaScreen() {
             <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "8px 11px", background: C.greenBg, borderRadius: 7 }}>
               <UnlockKeyhole size={14} color={C.green} />
               <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 10, color: C.green }}>
-                CAJA ABIERTA • {cajaActual.cajero_nombre || CURRENT_OPERATOR.nombre} • {new Date(cajaActual.abierto_en).toLocaleString("es-DO", { dateStyle: "short", timeStyle: "short" })}
+                CAJA ABIERTA • {cajaActual.cajero_nombre || perfil?.nombre || "Usuario"} • {new Date(cajaActual.abierto_en).toLocaleString("es-DO", { dateStyle: "short", timeStyle: "short" })}
               </span>
             </div>
           ) : (
@@ -5470,7 +7986,7 @@ function CajaScreen() {
                   Cajero de turno
                 </div>
                 <div style={{ fontFamily: "Gabarito, sans-serif", fontWeight: 800, fontSize: 16, color: C.ink, marginTop: 3 }}>
-                  {cajaActual.cajero_nombre || CURRENT_OPERATOR.nombre}
+                  {cajaActual.cajero_nombre || perfil?.nombre || "Usuario"}
                 </div>
               </div>
               <div style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.sub }}>
@@ -6081,22 +8597,143 @@ function ReportesScreen() {
 --------------------------------------------------------- */
 export default function GomaExpressApp() {
   const [active, setActive] = useState("dashboard");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [session, setSession] = useState(null);
+  const [perfil, setPerfil] = useState(null);
+
+  async function cargarPerfil(sessionActual) {
+    if (!sessionActual?.user) {
+      setSession(null);
+      setPerfil(null);
+      setAuthLoading(false);
+      return;
+    }
+
+    const { data, error } = await supabase.rpc("mi_perfil");
+    const empleado = Array.isArray(data) ? data[0] : data;
+
+    if (error || !empleado || !empleado.activo) {
+      await supabase.auth.signOut();
+      setSession(null);
+      setPerfil(null);
+      setAuthLoading(false);
+      return;
+    }
+
+    setSession(sessionActual);
+    setPerfil(empleado);
+    setAuthLoading(false);
+  }
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function restaurarSesion() {
+      const {
+        data: { session: currentSession },
+      } = await supabase.auth.getSession();
+
+      if (!mounted) return;
+
+      if (currentSession) {
+        await cargarPerfil(currentSession);
+      } else {
+        setAuthLoading(false);
+      }
+    }
+
+    restaurarSesion();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      if (!mounted) return;
+
+      if (!newSession) {
+        setSession(null);
+        setPerfil(null);
+        setActive("dashboard");
+        setAuthLoading(false);
+      } else {
+        // setTimeout avoids doing additional Supabase calls directly
+        // inside the auth callback.
+        setTimeout(() => cargarPerfil(newSession), 0);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  async function cerrarSesion() {
+    await supabase.auth.signOut();
+    setSession(null);
+    setPerfil(null);
+    setActive("dashboard");
+  }
+
+  function handleLogin(authData) {
+    setSession(authData.session);
+    setPerfil(authData.perfil);
+    setActive("dashboard");
+  }
+
+  if (authLoading) {
+    return <LoadingAuthScreen />;
+  }
+
+  if (!session || !perfil) {
+    return <LoginScreen onLogin={handleLogin} />;
+  }
 
   const screens = {
-    dashboard: <DashboardScreen setActive={setActive} />,
-    facturacion: <FacturacionScreen />,
-    facturas: <FacturasScreen />,
-    caja: <CajaScreen />,
-    inventario: <InventarioScreen />,
+    dashboard: <DashboardScreen />,
+    facturacion: <FacturacionScreen perfil={perfil} />,
+    facturas: <FacturasScreen perfil={perfil} />,
+    caja: <CajaScreen perfil={perfil} />,
+    inventario: <InventarioScreen perfil={perfil} />,
+    servicios: <ServiciosScreen perfil={perfil} />,
     clientes: <ClientesScreen />,
+    usuarios: <UsuariosScreen perfilActual={perfil} />,
     reportes: <ReportesScreen />,
   };
 
+  const allowedNav = NAV_ITEMS.filter(
+    (item) => !item.roles || item.roles.includes(perfil.rol)
+  );
+
+  // Si el rol cambia o intenta abrir una sección no permitida,
+  // volvemos al Dashboard.
+  const activePermitido = allowedNav.some((item) => item.id === active)
+    ? active
+    : "dashboard";
+
   return (
-    <div className="gx-app" style={{ display: "flex", minHeight: "100vh", background: C.bg, fontFamily: "Inter, sans-serif" }}>
+    <div
+      className="gx-app"
+      onClickCapture={handleGlobalValidationCapture}
+      style={{
+        display: "flex",
+        minHeight: "100vh",
+        background: C.bg,
+        fontFamily: "Inter, sans-serif",
+      }}
+    >
       <ResponsiveStyles />
-      <Sidebar active={active} setActive={setActive} />
-      <div className="gx-main" style={{ flex: 1, minWidth: 0, overflowX: "auto" }}>{screens[active]}</div>
+      <Sidebar
+        active={activePermitido}
+        setActive={setActive}
+        perfil={perfil}
+        onLogout={cerrarSesion}
+        collapsed={sidebarCollapsed}
+        setCollapsed={setSidebarCollapsed}
+      />
+      <div style={{ flex: 1, minWidth: 0, overflowX: "auto" }}>
+        {screens[activePermitido]}
+      </div>
     </div>
   );
 }
