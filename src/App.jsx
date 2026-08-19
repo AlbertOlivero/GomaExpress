@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import {
   Gauge, Receipt, CircleDot, Users, BarChart3, Search, Wrench, History, Eye,
-  Printer, Share2, ShieldAlert, FilePlus, UserPlus, Box, ArrowUpRight,
+  Printer, Share2, ShieldAlert, FilePlus, FileText, UserPlus, Box, ArrowUpRight,
   ArrowDownRight, ArrowRight, Calendar, Car, Bike, X, PanelLeftClose, PanelLeftOpen, Plus, Save, RefreshCw, Trash2, CheckCircle2, AlertCircle, PackagePlus, UserRoundPlus, Pencil,
   WalletCards, Banknote, CreditCard, Landmark, LockKeyhole, UnlockKeyhole, MinusCircle,
 } from "lucide-react";
@@ -946,23 +946,74 @@ function ResponsiveStyles() {
         box-shadow: 0 2px 6px rgba(0,0,0,0.08) !important;
       }
 
-      /* LOGIN: evita el fondo oscuro que Chrome aplica al autorellenar */
-      .gx-login-input,
+      /* LOGIN: fuerza tema claro incluso con contraseñas/correos guardados del navegador */
+      .gx-login-input {
+        background: #FFFFFF !important;
+        color: #1C1C1C !important;
+        color-scheme: light !important;
+        -webkit-text-fill-color: #1C1C1C !important;
+      }
+
       .gx-login-input:-webkit-autofill,
       .gx-login-input:-webkit-autofill:hover,
       .gx-login-input:-webkit-autofill:focus,
       .gx-login-input:-webkit-autofill:active {
         -webkit-text-fill-color: #1C1C1C !important;
         caret-color: #1C1C1C !important;
-        -webkit-box-shadow: 0 0 0 1000px #FFF7F7 inset !important;
-        box-shadow: 0 0 0 1000px #FFF7F7 inset !important;
-        background-color: #FFF7F7 !important;
-        border-color: #E2CACA !important;
-        transition: background-color 9999s ease-out 0s;
+        -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+        box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+        background: #FFFFFF !important;
+        background-color: #FFFFFF !important;
+        border-color: #DADADA !important;
+        color-scheme: light !important;
+        transition: background-color 999999s 0s, color 999999s 0s !important;
       }
 
-      .gx-login-input:focus {
+      .gx-login-input:focus,
+      .gx-login-input:-webkit-autofill:focus {
+        border-color: #D32F2F !important;
+        box-shadow: 0 0 0 3px rgba(211,47,47,.08) !important;
+      }
+
+      /* Caja */
+      .gx-caja-cancel {
+        min-height: 38px;
+        padding: 10px 16px !important;
         background: #FFFFFF !important;
+        color: #1C1C1C !important;
+        border: 1px solid #D6D6D6 !important;
+        border-radius: 7px !important;
+        cursor: pointer !important;
+        font-family: Inter, sans-serif !important;
+        font-weight: 800 !important;
+        font-size: 11px !important;
+        opacity: 1 !important;
+      }
+
+      .gx-caja-cancel:not(:disabled):hover {
+        background: #F2F2F2 !important;
+        border-color: #BDBDBD !important;
+        color: #111111 !important;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 10px rgba(0,0,0,.08);
+      }
+
+      .gx-caja-status {
+        width: 100%;
+        padding: 11px 13px;
+        border-radius: 8px;
+        font-family: Inter, sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .gx-caja-status-ok { background: #E8F5E9; color: #2E7D32; border: 1px solid #C8E6C9; }
+      .gx-caja-status-warn { background: #FFF3E0; color: #E65100; border: 1px solid #FFE0B2; }
+      .gx-caja-status-error { background: #FFEBEE; color: #C62828; border: 1px solid #FFCDD2; }
+
+      .gx-mobile-menu-trigger,
+      .gx-mobile-sidebar-backdrop {
+        display: none;
       }
 
       /* Tamaño visual uniforme en módulos operativos */
@@ -1011,6 +1062,19 @@ function ResponsiveStyles() {
 
       .gx-user-email {
         font-size: 12px !important;
+      }
+
+      .gx-history-refresh-btn {
+        transition: background-color 160ms ease, border-color 160ms ease,
+          transform 160ms ease, box-shadow 160ms ease !important;
+      }
+
+      .gx-history-refresh-btn:hover {
+        background: #F4F4F4 !important;
+        border-color: #CFCFCF !important;
+        color: #1C1C1C !important;
+        transform: translateY(-1px);
+        box-shadow: 0 5px 12px rgba(0,0,0,0.08) !important;
       }
 
       /* Cerrar sesión: rojo al pasar el mouse */
@@ -1180,55 +1244,88 @@ function ResponsiveStyles() {
 
       @media (max-width: 820px) {
         .gx-app {
-          flex-direction: column !important;
-          min-height: 100vh !important;
+          flex-direction: row !important;
+          min-height: 100dvh !important;
         }
 
         .gx-sidebar {
-          position: sticky !important;
+          position: fixed !important;
           top: 0 !important;
-          z-index: 500 !important;
-          width: 100% !important;
-          min-width: 0 !important;
-          height: auto !important;
-          padding: 10px 12px !important;
-          gap: 10px !important;
-          border-right: none !important;
-          border-bottom: 1px solid #2E2E2E !important;
+          left: 0 !important;
+          z-index: 900 !important;
+          width: min(82vw, 300px) !important;
+          min-width: min(82vw, 300px) !important;
+          height: 100dvh !important;
+          padding: 18px 16px !important;
+          gap: 24px !important;
+          border-right: 1px solid #2E2E2E !important;
+          border-bottom: none !important;
+          overflow-y: auto !important;
+          transform: translateX(0);
+          transition: transform 180ms ease !important;
+          box-shadow: 10px 0 30px rgba(0,0,0,.20);
         }
 
-        .gx-sidebar-brand {
-          gap: 9px !important;
-        }
-
-        .gx-sidebar-brand-logo {
-          width: 34px !important;
-          height: 34px !important;
+        .gx-sidebar.gx-sidebar-collapsed {
+          transform: translateX(-105%) !important;
+          width: min(82vw, 300px) !important;
+          min-width: min(82vw, 300px) !important;
         }
 
         .gx-sidebar-nav {
-          flex-direction: row !important;
-          gap: 6px !important;
-          overflow-x: auto !important;
-          padding-bottom: 2px !important;
-          scrollbar-width: thin;
+          flex-direction: column !important;
+          gap: 7px !important;
+          overflow: visible !important;
+          padding-bottom: 4px !important;
         }
 
         .gx-sidebar-nav button {
           flex: 0 0 auto !important;
-          width: auto !important;
-          padding: 8px 10px !important;
-          gap: 7px !important;
+          width: 100% !important;
+          padding: 11px 12px !important;
+          gap: 11px !important;
+          justify-content: flex-start !important;
           border-radius: 8px !important;
           white-space: nowrap !important;
         }
 
         .gx-sidebar-nav button span {
-          font-size: 12px !important;
+          display: inline !important;
+          font-size: 13px !important;
         }
 
         .gx-sidebar-footer {
-          display: none !important;
+          display: flex !important;
+        }
+
+        .gx-mobile-menu-trigger {
+          display: grid !important;
+          place-items: center !important;
+          position: fixed !important;
+          top: 12px !important;
+          left: 12px !important;
+          z-index: 850 !important;
+          width: 44px !important;
+          height: 44px !important;
+          padding: 0 !important;
+          border: none !important;
+          border-radius: 999px !important;
+          background: #D32F2F !important;
+          box-shadow: 0 6px 18px rgba(0,0,0,.18) !important;
+          cursor: pointer !important;
+        }
+
+        .gx-mobile-sidebar-backdrop {
+          display: block !important;
+          position: fixed !important;
+          inset: 0 !important;
+          z-index: 800 !important;
+          background: rgba(0,0,0,.38) !important;
+        }
+
+        .gx-main {
+          width: 100% !important;
+          min-width: 0 !important;
         }
 
         .gx-main {
@@ -1625,7 +1722,7 @@ function LoginScreen({ onLogin }) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="usuario@gomaexpress.com"
-            style={inputStyle()}
+            style={{ ...inputStyle(), background: "#FFFFFF", color: C.ink, colorScheme: "light" }}
           />
         </div>
 
@@ -1638,7 +1735,7 @@ function LoginScreen({ onLogin }) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"
-            style={inputStyle()}
+            style={{ ...inputStyle(), background: "#FFFFFF", color: C.ink, colorScheme: "light" }}
           />
         </div>
 
@@ -1802,7 +1899,12 @@ function Sidebar({ active, setActive, perfil, onLogout, collapsed, setCollapsed 
             <button
               key={item.id}
               title={collapsed ? item.label : undefined}
-              onClick={() => setActive(item.id)}
+              onClick={() => {
+                setActive(item.id);
+                if (typeof window !== "undefined" && window.innerWidth <= 820) {
+                  setCollapsed(true);
+                }
+              }}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -2220,7 +2322,7 @@ function DashboardScreen({ setActive }) {
 --------------------------------------------------------- */
 const ITBIS_RATE = 0.18;
 
-function FacturacionScreen({ perfil }) {
+function FacturacionScreen({ perfil, facturaRehacer, onFacturaRehacerAplicada }) {
   const [vehicleType, setVehicleType] = useState("carro");
   const [payMethod, setPayMethod] = useState("efectivo");
   const [estadoFactura, setEstadoFactura] = useState("pagada");
@@ -2246,6 +2348,12 @@ function FacturacionScreen({ perfil }) {
   const [mensaje, setMensaje] = useState(null);
   const [notasFactura, setNotasFactura] = useState("");
   const [facturaGenerada, setFacturaGenerada] = useState(null);
+  const [cajaAbierta, setCajaAbierta] = useState(null);
+  const [verificandoCaja, setVerificandoCaja] = useState(true);
+  const [catalogosCargados, setCatalogosCargados] = useState(false);
+  const [rehacerAplicadoId, setRehacerAplicadoId] = useState(null);
+  const [facturaOrigenId, setFacturaOrigenId] = useState(null);
+  const [vehiculoRehacerId, setVehiculoRehacerId] = useState(null);
 
   const [mostrarNuevoCliente, setMostrarNuevoCliente] = useState(false);
   const [guardandoCliente, setGuardandoCliente] = useState(false);
@@ -2350,6 +2458,31 @@ function FacturacionScreen({ perfil }) {
   }
 
 
+  async function consultarCajaAbierta() {
+    setVerificandoCaja(true);
+    const { data, error } = await supabase
+      .from("cierres_caja")
+      .select("id, estado, cajero_nombre, empleado_apertura_id, abierto_en")
+      .eq("estado", "abierta")
+      .order("abierto_en", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      setCajaAbierta(null);
+      setVerificandoCaja(false);
+      return { abierta: false, error };
+    }
+
+    setCajaAbierta(data || null);
+    setVerificandoCaja(false);
+    return { abierta: Boolean(data), data };
+  }
+
+  useEffect(() => {
+    consultarCajaAbierta();
+  }, []);
+
   useEffect(() => {
     async function cargar() {
       const { data: c } = await supabase.from("clientes").select("*").order("nombre_completo");
@@ -2380,6 +2513,8 @@ function FacturacionScreen({ perfil }) {
       } else {
         setTarifasServicios(tarifas || []);
       }
+
+      setCatalogosCargados(true);
     }
     cargar();
   }, []);
@@ -2396,6 +2531,157 @@ function FacturacionScreen({ perfil }) {
     cargarVehiculos();
   }, [clienteId]);
 
+  useEffect(() => {
+    if (!vehiculoRehacerId || vehiculos.length === 0) return;
+    const original = vehiculos.find((v) => v.id === vehiculoRehacerId);
+    if (original) {
+      setVehiculoId(original.id);
+      if (original.tipo) setVehicleType(original.tipo);
+    }
+    setVehiculoRehacerId(null);
+  }, [vehiculos, vehiculoRehacerId]);
+
+  useEffect(() => {
+    if (!facturaRehacer || !catalogosCargados || rehacerAplicadoId === facturaRehacer.id) return;
+
+    let cancelado = false;
+
+    async function prepararFacturaRehecha() {
+      // Refrescamos inventario directamente desde Supabase.
+      // Al anular una factura, anular_factura() devuelve sus productos al stock;
+      // por eso aquí necesitamos los valores ACTUALES y no una copia anterior.
+      const { data: productosActualizados, error: errorProductos } = await supabase
+        .from("productos")
+        .select("*")
+        .order("nombre");
+
+      if (cancelado) return;
+
+      const inventarioActual = errorProductos
+        ? productos
+        : (productosActualizados || []);
+
+      if (!errorProductos) {
+        setProductos(inventarioActual);
+      }
+
+      const productosSinStock = [];
+
+      const reconstruidos = (facturaRehacer.factura_items || [])
+        .map((fi) => {
+          if (fi.producto_id) {
+            const p = inventarioActual.find((x) => x.id === fi.producto_id);
+            const cantidadOriginal = Number(fi.cantidad || 1);
+            const stockActual = p ? Number(p.stock_actual || 0) : 0;
+
+            // Solo añadimos automáticamente productos que EXISTEN y tienen
+            // stock suficiente. Si no, quedan disponibles para corregir
+            // manualmente desde el catálogo.
+            if (!p || stockActual < cantidadOriginal) {
+              productosSinStock.push(
+                p?.nombre ||
+                  fi.productos?.nombre ||
+                  fi.descripcion_servicio ||
+                  `Producto #${fi.producto_id}`
+              );
+              return null;
+            }
+
+            return {
+              item_key: `producto-${fi.producto_id}`,
+              tipo_item: "producto",
+              producto_id: fi.producto_id,
+              servicio_id: null,
+              codigo_sku:
+                p.codigo_sku ||
+                fi.productos?.codigo_sku ||
+                `PRD-${String(fi.producto_id).padStart(4, "0")}`,
+              nombre:
+                p.nombre ||
+                fi.productos?.nombre ||
+                fi.descripcion_servicio ||
+                "Producto",
+              cantidad: cantidadOriginal,
+              precio_unitario: Number(fi.precio_unitario || p.precio_venta || 0),
+              stock_disponible: stockActual,
+              aplica_a: p.aplica_a || "todos",
+            };
+          }
+
+          const s = servicios.find((x) => x.id === fi.servicio_id);
+          return {
+            item_key: `servicio-${fi.servicio_id || fi.id}`,
+            tipo_item: "servicio",
+            producto_id: null,
+            servicio_id: fi.servicio_id || s?.id || null,
+            codigo_sku: s?.codigo || `SRV-${fi.servicio_id || fi.id}`,
+            nombre: s?.nombre || fi.descripcion_servicio || "Servicio",
+            cantidad: Number(fi.cantidad || 1),
+            precio_unitario: Number(fi.precio_unitario || s?.precio || 0),
+            stock_disponible: null,
+            aplica_a: s?.aplica_a || "todos",
+          };
+        })
+        .filter(Boolean);
+
+      setClienteId(
+        facturaRehacer.cliente_id ||
+          facturaRehacer.clientes?.id ||
+          null
+      );
+      setVehiculoRehacerId(
+        facturaRehacer.vehiculo_id ||
+          facturaRehacer.vehiculos?.id ||
+          null
+      );
+      setItems(reconstruidos);
+      setNotasFactura(
+        [
+          facturaRehacer.notas,
+          `Rehecha desde factura anulada ${facturaRehacer.numero_factura}`,
+        ]
+          .filter(Boolean)
+          .join("\n")
+      );
+      setEstadoFactura("pagada");
+      setPayMethod("efectivo");
+      setMontoAbonoInicial("");
+      setRehacerAplicadoId(facturaRehacer.id);
+      setFacturaOrigenId(facturaRehacer.id);
+
+      if (productosSinStock.length > 0) {
+        setMensaje({
+          tipo: "error",
+          texto:
+            `Factura ${facturaRehacer.numero_factura} cargada para rehacer. ` +
+            `Estos productos no tienen stock suficiente y no se agregaron automáticamente: ` +
+            `${productosSinStock.join(", ")}. Selecciona productos disponibles del inventario.`,
+        });
+      } else {
+        setMensaje({
+          tipo: "exito",
+          texto:
+            `Factura anulada ${facturaRehacer.numero_factura} cargada para rehacer. ` +
+            `Los productos fueron actualizados con el stock actual. Revisa y corrige antes de generar.`,
+        });
+      }
+
+      onFacturaRehacerAplicada?.();
+    }
+
+    prepararFacturaRehecha();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [
+    facturaRehacer,
+    catalogosCargados,
+    servicios,
+    rehacerAplicadoId,
+    onFacturaRehacerAplicada,
+  ]);
+
   const clientesFiltrados = clientes.filter((c) => {
     const q = busquedaCliente.trim().toLowerCase();
     if (!q) return true;
@@ -2410,13 +2696,15 @@ function FacturacionScreen({ perfil }) {
   const vehiculoSel = vehiculos.find((v) => v.id === vehiculoId);
   const tipoVehiculoActivo = vehiculoSel?.tipo || vehicleType;
 
-  const catalogoProductos = productos.map((p) => ({
-    ...p,
-    catalogo_tipo: "producto",
-    catalogo_codigo: p.codigo_sku || `PRD-${String(p.id).padStart(4, "0")}`,
-    catalogo_nombre: p.nombre,
-    catalogo_precio: Number(p.precio_venta || 0),
-  }));
+  const catalogoProductos = productos
+    .filter((p) => Number(p.stock_actual || 0) > 0)
+    .map((p) => ({
+      ...p,
+      catalogo_tipo: "producto",
+      catalogo_codigo: p.codigo_sku || `PRD-${String(p.id).padStart(4, "0")}`,
+      catalogo_nombre: p.nombre,
+      catalogo_precio: Number(p.precio_venta || 0),
+    }));
 
   const catalogoServicios = servicios.map((s) => {
     const categoriaVehiculo =
@@ -2641,7 +2929,16 @@ function FacturacionScreen({ perfil }) {
   const subtotal = total / (1 + ITBIS_RATE);
   const itbis = total - subtotal;
 
-  function abrirPreviewFactura() {
+  async function abrirPreviewFactura() {
+    const caja = await consultarCajaAbierta();
+    if (!caja.abierta) {
+      setMensaje({
+        tipo: "error",
+        texto: "No se puede facturar porque la caja está cerrada. Abre la caja antes de generar una factura.",
+      });
+      return;
+    }
+
     if (!clienteId || !vehiculoId) {
       setMensaje({ tipo: "error", texto: "Selecciona un cliente y un vehículo antes de continuar." });
       return;
@@ -2731,6 +3028,16 @@ function FacturacionScreen({ perfil }) {
   }
 
   async function confirmarFactura() {
+    const caja = await consultarCajaAbierta();
+    if (!caja.abierta) {
+      setPreviewFactura(null);
+      setMensaje({
+        tipo: "error",
+        texto: "La caja fue cerrada o no está abierta. No se puede confirmar la factura.",
+      });
+      return;
+    }
+
     if (!clienteId || !vehiculoId) {
       setMensaje({ tipo: "error", texto: "Selecciona un cliente y un vehículo antes de generar la factura." });
       return;
@@ -2800,6 +3107,7 @@ function FacturacionScreen({ perfil }) {
         cliente_id: clienteId,
         vehiculo_id: vehiculoId,
         empleado_id: perfil?.id || null,
+        factura_origen_id: facturaOrigenId || null,
         subtotal,
         impuesto: itbis,
         total,
@@ -2823,6 +3131,15 @@ function FacturacionScreen({ perfil }) {
       .single();
 
     if (errFactura) {
+      if (errFactura.code === "23505" && facturaOrigenId) {
+        setMensaje({
+          tipo: "error",
+          texto: "Esta factura anulada ya fue rehecha anteriormente. No se puede generar otra copia.",
+        });
+        setGuardando(false);
+        return;
+      }
+
       setMensaje({ tipo: "error", texto: "Error al crear la factura: " + errFactura.message });
       setGuardando(false);
       return;
@@ -3112,6 +3429,20 @@ function FacturacionScreen({ perfil }) {
         subtitle="Procesamiento de orden de servicio y neumáticos"
       />
       <div className="gx-responsive-wrap" style={{ padding: 32, display: "flex", gap: 24, flexWrap: "wrap" }}>
+        <div style={{ flex: "1 1 100%" }}>
+          {verificandoCaja ? (
+            <div className="gx-caja-status gx-caja-status-warn">Verificando estado de caja...</div>
+          ) : cajaAbierta ? (
+            <div className="gx-caja-status gx-caja-status-ok">
+              Caja abierta • {cajaAbierta.cajero_nombre || "Turno activo"} • {new Date(cajaAbierta.abierto_en).toLocaleString("es-DO", { dateStyle: "short", timeStyle: "short" })}
+            </div>
+          ) : (
+            <div className="gx-caja-status gx-caja-status-error">
+              Caja cerrada: debes abrir la caja antes de poder generar una factura.
+            </div>
+          )}
+        </div>
+
         {/* Left column */}
         <div className="gx-side-column" style={{ display: "flex", flexDirection: "column", gap: 20, flex: "1 1 340px", maxWidth: 380 }}>
           {/* Selector tipo de vehículo */}
@@ -3694,8 +4025,19 @@ function FacturacionScreen({ perfil }) {
             <div style={{ display: "flex", gap: 12 }}>
               <button
                 onClick={abrirPreviewFactura}
-                disabled={guardando}
-                style={{ padding: "10px 24px", background: C.red, border: "none", borderRadius: 8, cursor: guardando ? "default" : "pointer", opacity: guardando ? 0.6 : 1, fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 13, color: C.white }}
+                disabled={guardando || verificandoCaja || !cajaAbierta}
+                style={{
+                  padding: "10px 24px",
+                  background: C.red,
+                  border: "none",
+                  borderRadius: 8,
+                  cursor: guardando || verificandoCaja || !cajaAbierta ? "not-allowed" : "pointer",
+                  opacity: guardando || verificandoCaja || !cajaAbierta ? 0.5 : 1,
+                  fontFamily: "Inter, sans-serif",
+                  fontWeight: 700,
+                  fontSize: 13,
+                  color: C.white,
+                }}
               >
                 {guardando ? "PROCESANDO..." : "REVISAR Y GENERAR"}
               </button>
@@ -3711,7 +4053,7 @@ function FacturacionScreen({ perfil }) {
 /* ---------------------------------------------------------
    PANTALLA: FACTURAS GENERADAS
 --------------------------------------------------------- */
-function FacturasScreen({ perfil }) {
+function FacturasScreen({ perfil, onRehacerFactura }) {
   const esAdmin = perfil?.rol === "administrador";
   const [facturas, setFacturas] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -3738,6 +4080,7 @@ function FacturasScreen({ perfil }) {
       .select(`
         id,
         numero_factura,
+        factura_origen_id,
         subtotal,
         impuesto,
         descuento,
@@ -3767,6 +4110,7 @@ function FacturasScreen({ perfil }) {
         factura_items (
           id,
           producto_id,
+          servicio_id,
           descripcion_servicio,
           cantidad,
           precio_unitario,
@@ -4027,6 +4371,12 @@ function FacturasScreen({ perfil }) {
       (c.cedula_rnc || "").toLowerCase().includes(q)
     );
   });
+
+  const facturasOrigenYaRehechas = new Set(
+    facturas
+      .map((f) => f.factura_origen_id)
+      .filter((id) => id != null)
+  );
 
   const facturasFiltradas = facturas.filter((f) => {
     const cliente = facturaCliente(f);
@@ -4514,6 +4864,44 @@ function FacturasScreen({ perfil }) {
                       <button onClick={() => compartirComprobante(f)} title="Compartir" style={{ border: "none", background: C.greenBg, borderRadius: 6, padding: 7, cursor: "pointer" }}>
                         <Share2 size={14} color={C.green} />
                       </button>
+                      {esAdmin && f.estado === "anulada" && (
+                        facturasOrigenYaRehechas.has(f.id) ? (
+                          <span
+                            title="Esta factura anulada ya fue rehecha"
+                            style={{
+                              border: `1px solid ${C.green}`,
+                              background: C.greenBg,
+                              color: C.green,
+                              borderRadius: 6,
+                              padding: "7px 9px",
+                              fontFamily: "Inter, sans-serif",
+                              fontWeight: 800,
+                              fontSize: 9,
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            REHECHA
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => onRehacerFactura?.(f)}
+                            title="Rehacer factura anulada una sola vez"
+                            style={{
+                              border: `1px solid ${C.orange}`,
+                              background: C.orangeBg,
+                              color: C.orange,
+                              borderRadius: 6,
+                              padding: "7px 9px",
+                              cursor: "pointer",
+                              fontFamily: "Inter, sans-serif",
+                              fontWeight: 800,
+                              fontSize: 9,
+                            }}
+                          >
+                            REHACER
+                          </button>
+                        )
+                      )}
                       {esAdmin && f.estado !== "anulada" && (
                         <button
                           onClick={() => {
@@ -5785,6 +6173,7 @@ function UsuariosScreen({ perfilActual }) {
   const [guardando, setGuardando] = useState(false);
   const [cambiandoId, setCambiandoId] = useState(null);
   const [mensaje, setMensaje] = useState(null);
+  const [emailTocado, setEmailTocado] = useState(false);
 
   const [form, setForm] = useState({
     nombre: "",
@@ -5854,7 +6243,6 @@ function UsuariosScreen({ perfilActual }) {
     const validacionEmail = validarEmailEstricto(email);
 
     if (!validacionEmail.ok) {
-      setEmailTocado(true);
       setMensaje({
         tipo: "error",
         texto: validacionEmail.mensaje,
@@ -7318,6 +7706,384 @@ function CajaScreen({ perfil }) {
     setCargandoDetalle(false);
   }
 
+
+  async function generarPdfCierre(cierre, pagosYaCargados = null, movimientosYaCargados = null) {
+    if (!cierre) return;
+
+    let pagos = pagosYaCargados;
+    let movimientos = movimientosYaCargados;
+
+    if (!pagos || !movimientos) {
+      const fechaInicio = cierre.abierto_en;
+      const fechaFin = cierre.cerrado_en || new Date().toISOString();
+
+      const [pagosRes, movimientosRes] = await Promise.all([
+        supabase
+          .from("pagos_factura")
+          .select(`
+            id,
+            factura_id,
+            monto,
+            metodo_pago,
+            nota,
+            creado_en,
+            facturas (
+              id,
+              numero_factura,
+              total,
+              estado,
+              clientes (
+                id,
+                nombre_completo,
+                telefono,
+                cedula_rnc
+              )
+            )
+          `)
+          .gte("creado_en", fechaInicio)
+          .lte("creado_en", fechaFin)
+          .order("creado_en", { ascending: true }),
+
+        supabase
+          .from("movimientos_caja")
+          .select("*")
+          .eq("cierre_id", cierre.id)
+          .order("creado_en", { ascending: true }),
+      ]);
+
+      if (pagosRes.error || movimientosRes.error) {
+        setMensajeCaja({
+          tipo: "error",
+          texto:
+            "No se pudo preparar el PDF del cierre: " +
+            (pagosRes.error?.message || movimientosRes.error?.message || "Error desconocido."),
+        });
+        return;
+      }
+
+      pagos = pagosRes.data || [];
+      movimientos = movimientosRes.data || [];
+    }
+
+    const efectivo = pagos
+      .filter((p) => p.metodo_pago === "efectivo")
+      .reduce((s, p) => s + Number(p.monto || 0), 0);
+
+    const tarjeta = pagos
+      .filter((p) => p.metodo_pago === "tarjeta")
+      .reduce((s, p) => s + Number(p.monto || 0), 0);
+
+    const transferencia = pagos
+      .filter((p) => p.metodo_pago === "transferencia")
+      .reduce((s, p) => s + Number(p.monto || 0), 0);
+
+    const entradas = movimientos
+      .filter((m) => m.tipo === "entrada")
+      .reduce((s, m) => s + Number(m.monto || 0), 0);
+
+    const salidas = movimientos
+      .filter((m) => m.tipo === "salida")
+      .reduce((s, m) => s + Number(m.monto || 0), 0);
+
+    const escapar = (valor) =>
+      String(valor ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+
+    const fechaApertura = cierre.abierto_en
+      ? new Date(cierre.abierto_en).toLocaleString("es-DO", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })
+      : "—";
+
+    const fechaCierre = cierre.cerrado_en
+      ? new Date(cierre.cerrado_en).toLocaleString("es-DO", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })
+      : "—";
+
+    const pagosRows = pagos.length
+      ? pagos
+          .map((p) => {
+            const factura = p.facturas;
+            const cliente = factura?.clientes;
+            return `
+              <tr>
+                <td>${escapar(
+                  p.creado_en
+                    ? new Date(p.creado_en).toLocaleString("es-DO", {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      })
+                    : "—"
+                )}</td>
+                <td>${escapar(factura?.numero_factura || "—")}</td>
+                <td>${escapar(cliente?.nombre_completo || "Cliente no registrado")}</td>
+                <td>${escapar(
+                  p.metodo_pago === "efectivo"
+                    ? "Efectivo"
+                    : p.metodo_pago === "tarjeta"
+                    ? "Tarjeta"
+                    : p.metodo_pago === "transferencia"
+                    ? "Transferencia"
+                    : p.metodo_pago || "—"
+                )}</td>
+                <td class="num">${escapar(formatMoney(p.monto))}</td>
+              </tr>
+            `;
+          })
+          .join("")
+      : `<tr><td colspan="5" class="empty">No hubo cobros registrados en este turno.</td></tr>`;
+
+    const movimientosRows = movimientos.length
+      ? movimientos
+          .map(
+            (m) => `
+              <tr>
+                <td>${escapar(
+                  m.creado_en
+                    ? new Date(m.creado_en).toLocaleString("es-DO", {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      })
+                    : "—"
+                )}</td>
+                <td>${escapar(m.tipo === "entrada" ? "Entrada" : "Salida")}</td>
+                <td>${escapar(m.concepto || m.descripcion || m.nota || "—")}</td>
+                <td class="num">${escapar(formatMoney(m.monto))}</td>
+              </tr>
+            `
+          )
+          .join("")
+      : `<tr><td colspan="4" class="empty">No hubo entradas ni salidas manuales.</td></tr>`;
+
+    const html = `
+      <!doctype html>
+      <html>
+        <head>
+          <meta charset="utf-8" />
+          <title>Cierre #${escapar(cierre.id)} - GomaExpress</title>
+          <style>
+            @page { size: A4; margin: 14mm; }
+            * { box-sizing: border-box; }
+            body {
+              margin: 0;
+              font-family: Arial, Helvetica, sans-serif;
+              color: #171717;
+              font-size: 11px;
+            }
+            .header {
+              display: flex;
+              justify-content: space-between;
+              gap: 20px;
+              padding-bottom: 14px;
+              border-bottom: 2px solid #171717;
+              margin-bottom: 16px;
+            }
+            .brand { font-size: 24px; font-weight: 900; }
+            .brand-sub { color: #d92f2f; font-weight: 800; font-size: 10px; }
+            .title { text-align: right; }
+            .title strong { display: block; font-size: 18px; }
+            .grid {
+              display: grid;
+              grid-template-columns: repeat(3, 1fr);
+              gap: 10px;
+              margin-bottom: 16px;
+            }
+            .card {
+              border: 1px solid #dedede;
+              border-radius: 8px;
+              padding: 10px;
+              background: #fafafa;
+            }
+            .label {
+              color: #666;
+              font-size: 9px;
+              font-weight: 700;
+              text-transform: uppercase;
+            }
+            .value {
+              font-size: 12px;
+              font-weight: 800;
+              margin-top: 4px;
+            }
+            h2 {
+              font-size: 14px;
+              margin: 18px 0 8px;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin-bottom: 14px;
+            }
+            th {
+              background: #171717;
+              color: white;
+              text-align: left;
+              font-size: 9px;
+              padding: 8px;
+            }
+            td {
+              padding: 8px;
+              border-bottom: 1px solid #e7e7e7;
+              vertical-align: top;
+            }
+            .num { text-align: right; font-weight: 700; }
+            .empty { text-align: center; color: #777; padding: 14px; }
+            .totals {
+              margin-left: auto;
+              width: 320px;
+              margin-top: 8px;
+            }
+            .totals-row {
+              display: flex;
+              justify-content: space-between;
+              border-bottom: 1px solid #e5e5e5;
+              padding: 6px 0;
+            }
+            .totals-row.total {
+              font-size: 13px;
+              font-weight: 900;
+              border-top: 2px solid #171717;
+              border-bottom: 0;
+              padding-top: 9px;
+            }
+            .diff-ok { color: #198754; }
+            .diff-bad { color: #d92f2f; }
+            .notes {
+              white-space: pre-wrap;
+              border: 1px solid #dedede;
+              border-radius: 8px;
+              background: #fafafa;
+              padding: 10px;
+              min-height: 42px;
+            }
+            .footer {
+              margin-top: 22px;
+              padding-top: 10px;
+              border-top: 1px solid #ddd;
+              color: #777;
+              text-align: center;
+              font-size: 9px;
+            }
+            @media print {
+              .no-print { display: none !important; }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div>
+              <div class="brand">GOMAEXPRESS</div>
+              <div class="brand-sub">EXPRESS SERVICE</div>
+            </div>
+            <div class="title">
+              <strong>CIERRE DE CAJA #${escapar(cierre.id)}</strong>
+              <div>${escapar(fechaCierre)}</div>
+            </div>
+          </div>
+
+          <div class="grid">
+            <div class="card">
+              <div class="label">Cajero</div>
+              <div class="value">${escapar(cierre.cajero_nombre || "No registrado")}</div>
+            </div>
+            <div class="card">
+              <div class="label">Apertura</div>
+              <div class="value">${escapar(fechaApertura)}</div>
+            </div>
+            <div class="card">
+              <div class="label">Cierre</div>
+              <div class="value">${escapar(fechaCierre)}</div>
+            </div>
+            <div class="card">
+              <div class="label">Fondo inicial</div>
+              <div class="value">${escapar(formatMoney(cierre.fondo_inicial))}</div>
+            </div>
+            <div class="card">
+              <div class="label">Efectivo contado</div>
+              <div class="value">${escapar(formatMoney(cierre.efectivo_contado))}</div>
+            </div>
+            <div class="card">
+              <div class="label">Diferencia</div>
+              <div class="value">${escapar(formatMoney(cierre.diferencia))}</div>
+            </div>
+          </div>
+
+          <h2>Resumen del turno</h2>
+          <div class="totals">
+            <div class="totals-row"><span>Efectivo cobrado</span><strong>${escapar(formatMoney(efectivo))}</strong></div>
+            <div class="totals-row"><span>Tarjeta</span><strong>${escapar(formatMoney(tarjeta))}</strong></div>
+            <div class="totals-row"><span>Transferencia</span><strong>${escapar(formatMoney(transferencia))}</strong></div>
+            <div class="totals-row"><span>Entradas de efectivo</span><strong>${escapar(formatMoney(entradas))}</strong></div>
+            <div class="totals-row"><span>Retiros de efectivo</span><strong>${escapar(formatMoney(salidas))}</strong></div>
+            <div class="totals-row"><span>Efectivo esperado</span><strong>${escapar(formatMoney(cierre.efectivo_esperado))}</strong></div>
+            <div class="totals-row total"><span>Total cobrado</span><strong>${escapar(formatMoney(cierre.total_cobrado))}</strong></div>
+          </div>
+
+          <h2>Cobros registrados</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>FECHA / HORA</th>
+                <th>FACTURA</th>
+                <th>CLIENTE</th>
+                <th>MÉTODO</th>
+                <th style="text-align:right">MONTO</th>
+              </tr>
+            </thead>
+            <tbody>${pagosRows}</tbody>
+          </table>
+
+          <h2>Movimientos de caja</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>FECHA / HORA</th>
+                <th>TIPO</th>
+                <th>CONCEPTO</th>
+                <th style="text-align:right">MONTO</th>
+              </tr>
+            </thead>
+            <tbody>${movimientosRows}</tbody>
+          </table>
+
+          <h2>Observaciones del cierre</h2>
+          <div class="notes">${escapar(cierre.observaciones || "Sin observaciones.")}</div>
+
+          <div class="footer">
+            Documento generado desde GomaExpress.
+          </div>
+
+          <script>
+            window.addEventListener("load", () => {
+              setTimeout(() => window.print(), 250);
+            });
+          </script>
+        </body>
+      </html>
+    `;
+
+    const ventana = window.open("", "_blank", "width=1000,height=800");
+
+    if (!ventana) {
+      setMensajeCaja({
+        tipo: "error",
+        texto: "El navegador bloqueó la ventana del PDF. Permite ventanas emergentes para GomaExpress e inténtalo nuevamente.",
+      });
+      return;
+    }
+
+    ventana.document.open();
+    ventana.document.write(html);
+    ventana.document.close();
+  }
+
   async function abrirCaja() {
     const fondoNum = Number(fondoInicial || 0);
 
@@ -7573,6 +8339,29 @@ function CajaScreen({ perfil }) {
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <button
+                  onClick={() => generarPdfCierre(cierreDetalle, pagosDetalle, movimientosDetalle)}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "8px 11px",
+                    border: `1px solid ${C.red}`,
+                    background: C.white,
+                    color: C.red,
+                    borderRadius: 7,
+                    cursor: "pointer",
+                    fontFamily: "Inter, sans-serif",
+                    fontWeight: 800,
+                    fontSize: 9,
+                  }}
+                  title="Generar PDF del cierre"
+                >
+                  <FileText size={13} /> PDF
+                </button>
+              </div>
+
               {/* Datos principales */}
               <div className="gx-form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
                 {[
@@ -7816,18 +8605,9 @@ function CajaScreen({ perfil }) {
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
               <button
+                className="gx-caja-cancel"
                 onClick={() => setMostrarConfirmarCierre(false)}
                 disabled={procesando}
-                style={{
-                  padding: "10px 16px",
-                  border: `1px solid ${C.border}`,
-                  background: C.bg,
-                  borderRadius: 7,
-                  cursor: "pointer",
-                  fontFamily: "Inter, sans-serif",
-                  fontWeight: 700,
-                  fontSize: 11,
-                }}
               >
                 CANCELAR
               </button>
@@ -8268,7 +9048,22 @@ function CajaScreen({ perfil }) {
 
             <button
               onClick={cargarCaja}
-              style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 10px", border: `1px solid ${C.border}`, background: C.bg, borderRadius: 7, cursor: "pointer", fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 9 }}
+              className="gx-history-refresh-btn"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "8px 11px",
+                border: `1px solid ${C.border}`,
+                background: C.white,
+                color: C.ink,
+                borderRadius: 7,
+                cursor: "pointer",
+                fontFamily: "Inter, sans-serif",
+                fontWeight: 800,
+                fontSize: 9,
+                boxShadow: "0 2px 6px rgba(0,0,0,0.05)",
+              }}
             >
               <RefreshCw size={12} /> ACTUALIZAR
             </button>
@@ -8318,14 +9113,14 @@ function CajaScreen({ perfil }) {
             </div>
           ) : (
             <div style={{ minWidth: 900 }}>
-              <div style={{ display: "grid", gridTemplateColumns: "145px 150px 105px 105px 105px 115px 115px 115px 80px", gap: 8, padding: 10, background: C.ink, borderRadius: 6 }}>
-                {["CIERRE", "CAJERO", "EFECTIVO", "TARJETA", "TRANSFER.", "COBRADO", "CONTADO", "DIFERENCIA", "VER"].map((h) => (
+              <div style={{ display: "grid", gridTemplateColumns: "145px 150px 105px 105px 105px 115px 115px 115px 135px", gap: 8, padding: 10, background: C.ink, borderRadius: 6 }}>
+                {["CIERRE", "CAJERO", "EFECTIVO", "TARJETA", "TRANSFER.", "COBRADO", "CONTADO", "DIFERENCIA", "ACCIONES"].map((h) => (
                   <span key={h} style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 9, color: C.white }}>{h}</span>
                 ))}
               </div>
 
               {cierresFiltrados.map((cierre) => (
-                <div key={cierre.id} style={{ display: "grid", gridTemplateColumns: "145px 150px 105px 105px 105px 115px 115px 115px 80px", gap: 8, padding: "11px 10px", borderBottom: `1px solid ${C.border}`, alignItems: "center" }}>
+                <div key={cierre.id} style={{ display: "grid", gridTemplateColumns: "145px 150px 105px 105px 105px 115px 115px 115px 135px", gap: 8, padding: "11px 10px", borderBottom: `1px solid ${C.border}`, alignItems: "center" }}>
                   <span style={{ fontFamily: "Inter, sans-serif", fontSize: 10, color: C.sub }}>
                     {cierre.cerrado_en ? new Date(cierre.cerrado_en).toLocaleString("es-DO", { dateStyle: "short", timeStyle: "short" }) : "—"}
                   </span>
@@ -8352,27 +9147,51 @@ function CajaScreen({ perfil }) {
                     {formatMoney(cierre.diferencia)}
                   </strong>
 
-                  <button
-                    onClick={() => abrirDetalleCierre(cierre)}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 4,
-                      padding: "6px 7px",
-                      border: `1px solid ${C.border}`,
-                      background: C.bg,
-                      borderRadius: 6,
-                      cursor: "pointer",
-                      fontFamily: "Inter, sans-serif",
-                      fontWeight: 700,
-                      fontSize: 8,
-                      color: C.ink,
-                    }}
-                    title="Ver desglose completo"
-                  >
-                    <Eye size={11} /> VER
-                  </button>
+                  <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
+                    <button
+                      onClick={() => abrirDetalleCierre(cierre)}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 4,
+                        padding: "6px 7px",
+                        border: `1px solid ${C.border}`,
+                        background: C.white,
+                        borderRadius: 6,
+                        cursor: "pointer",
+                        fontFamily: "Inter, sans-serif",
+                        fontWeight: 700,
+                        fontSize: 8,
+                        color: C.ink,
+                      }}
+                      title="Ver desglose completo"
+                    >
+                      <Eye size={11} /> VER
+                    </button>
+
+                    <button
+                      onClick={() => generarPdfCierre(cierre)}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 4,
+                        padding: "6px 7px",
+                        border: `1px solid ${C.red}`,
+                        background: C.white,
+                        borderRadius: 6,
+                        cursor: "pointer",
+                        fontFamily: "Inter, sans-serif",
+                        fontWeight: 800,
+                        fontSize: 8,
+                        color: C.red,
+                      }}
+                      title="Generar PDF del cierre"
+                    >
+                      <FileText size={11} /> PDF
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -8597,10 +9416,11 @@ function ReportesScreen() {
 --------------------------------------------------------- */
 export default function GomaExpressApp() {
   const [active, setActive] = useState("dashboard");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => typeof window !== "undefined" && window.innerWidth <= 820);
   const [authLoading, setAuthLoading] = useState(true);
   const [session, setSession] = useState(null);
   const [perfil, setPerfil] = useState(null);
+  const [facturaParaRehacer, setFacturaParaRehacer] = useState(null);
 
   async function cargarPerfil(sessionActual) {
     if (!sessionActual?.user) {
@@ -8681,6 +9501,11 @@ export default function GomaExpressApp() {
     setActive("dashboard");
   }
 
+  function rehacerFacturaAnulada(factura) {
+    setFacturaParaRehacer(factura);
+    setActive("facturacion");
+  }
+
   if (authLoading) {
     return <LoadingAuthScreen />;
   }
@@ -8691,8 +9516,14 @@ export default function GomaExpressApp() {
 
   const screens = {
     dashboard: <DashboardScreen />,
-    facturacion: <FacturacionScreen perfil={perfil} />,
-    facturas: <FacturasScreen perfil={perfil} />,
+    facturacion: (
+      <FacturacionScreen
+        perfil={perfil}
+        facturaRehacer={facturaParaRehacer}
+        onFacturaRehacerAplicada={() => setFacturaParaRehacer(null)}
+      />
+    ),
+    facturas: <FacturasScreen perfil={perfil} onRehacerFactura={rehacerFacturaAnulada} />,
     caja: <CajaScreen perfil={perfil} />,
     inventario: <InventarioScreen perfil={perfil} />,
     servicios: <ServiciosScreen perfil={perfil} />,
@@ -8723,6 +9554,25 @@ export default function GomaExpressApp() {
       }}
     >
       <ResponsiveStyles />
+
+      {sidebarCollapsed && (
+        <button
+          className="gx-mobile-menu-trigger"
+          onClick={() => setSidebarCollapsed(false)}
+          aria-label="Mostrar menú"
+          title="Mostrar menú"
+        >
+          <X size={20} color={C.white} strokeWidth={2.5} />
+        </button>
+      )}
+
+      {!sidebarCollapsed && (
+        <div
+          className="gx-mobile-sidebar-backdrop"
+          onClick={() => setSidebarCollapsed(true)}
+        />
+      )}
+
       <Sidebar
         active={activePermitido}
         setActive={setActive}
